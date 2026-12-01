@@ -13,13 +13,23 @@ import './assets/styles/main.css'
 import sessionModule, { getUniqueId } from './session/sessionModule'
 getUniqueId()
 
+// Errores del SSO que indican que la sesión ya no existe o venció (401)
+const ERRORES_SESION_INVALIDA = ['SESSION_NOT_FOUND', 'SESSION_EXPIRED'];
+
+// Determina si la respuesta del SSO implica cerrar la sesión local.
+// Un 429 (límite de peticiones) no entra aquí, así que la sesión se mantiene.
+function debeCerrarSesion(resultado) {
+	if (resultado?.data?.valid === false) return true;
+	return ERRORES_SESION_INVALIDA.includes(resultado?.error);
+}
+
 // Función para chequear validez de sesión al iniciar la app
 async function chequearSesionAlIniciar() {
 	const { isAuthenticated, verificarSesion, logout } = sessionModule;
 	if (isAuthenticated()) {
 		const resultado = await verificarSesion();
-		// Si la respuesta tiene data.valid === false, cerrar sesión
-		if (resultado?.data?.valid === false) {
+		// Si la sesión es inválida según el SSO, cerrar sesión
+		if (debeCerrarSesion(resultado)) {
 			await logout();
 		}
 	}
@@ -41,7 +51,7 @@ setInterval(async () => {
 	const { isAuthenticated, verificarSesion, logout } = sessionModule;
 	if (isAuthenticated()) {
 		const resultado = await verificarSesion();
-		if (resultado?.data?.valid === false) {
+		if (debeCerrarSesion(resultado)) {
 			await logout();
 		}
 	}

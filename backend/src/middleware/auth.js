@@ -70,7 +70,16 @@ const authMiddleware = (required = true) => {
       // Manejar errores específicos del SSO
       if (error.response) {
         const ssoError = error.response.data;
-        
+
+        // Límite de peticiones del SSO: responder 429 sin pedir reautenticación
+        if (error.response.status === 429) {
+          return res.status(429).json({
+            success: false,
+            message: 'Demasiadas solicitudes de autenticación, intente nuevamente más tarde',
+            error: 'SSO_RATE_LIMIT'
+          });
+        }
+
         if (ssoError.error === 'UNIQUE_ID_MISMATCH') {
           return res.status(401).json({
             success: false,

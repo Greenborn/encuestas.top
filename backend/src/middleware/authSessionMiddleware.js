@@ -43,6 +43,10 @@ async function authSessionMiddleware(req, res, next) {
       return res.status(401).json({ success: false, message: response.data.message || 'Token inválido', ...response.data });
     }
   } catch (err) {
+    // Límite de peticiones del SSO: no es un error de sesión, no pedir reautenticación
+    if (err.response && err.response.status === 429) {
+      return res.status(429).json({ success: false, message: 'Demasiadas solicitudes de autenticación, intente nuevamente más tarde', error: 'SSO_RATE_LIMIT' });
+    }
     if (err.response && err.response.data) {
       return res.status(401).json(err.response.data);
     }
