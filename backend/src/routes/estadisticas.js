@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const EstadisticasController = require('../controllers/estadisticasController');
-const authMiddleware = require('../middleware/auth');
+const { authVerificar, authVerificarOpcional } = require('../auth/sso');
 
 // Rutas de estadísticas
 router.get('/generales', 
@@ -9,12 +9,12 @@ router.get('/generales',
 );
 
 router.get('/encuesta/:id/detalladas', 
-  authMiddleware(false),
+  authVerificarOpcional,
   EstadisticasController.obtenerEstadisticasEncuesta
 );
 
 router.get('/usuario/resumen', 
-  authMiddleware(true),
+  authVerificar,
   EstadisticasController.obtenerResumenUsuario
 );
 

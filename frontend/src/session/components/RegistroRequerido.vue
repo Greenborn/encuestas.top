@@ -49,9 +49,9 @@
   </div>
 </template>
 <script setup>
-import sessionModule from '../../session/sessionModule';
+import { getSSOLoginUrl } from '../../session/sso';
 function irARegistro() {
-  window.location.href = sessionModule.getSSOLoginUrl();
+  window.location.href = getSSOLoginUrl();
 }
 </script>
 <style scoped>

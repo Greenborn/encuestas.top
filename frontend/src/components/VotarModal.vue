@@ -3,7 +3,7 @@
 import { ref, onMounted } from 'vue'
 import ConfirmarVotoModal from './ConfirmarVotoModal.vue'
 import encuestasService from '@/services/encuestasService'
-import sessionModule from '@/session/sessionModule'
+import { isAuthenticated } from '@/session/sso'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -49,7 +49,7 @@ const handleVotar = () => {
     return
   }
   // Si no hay sesión, guardar voto pendiente y redirigir a login, sin mostrar modal de confirmación
-  if (!sessionModule.isAuthenticated()) {
+  if (!isAuthenticated()) {
     localStorage.setItem('encuestas_top_voto_pendiente', JSON.stringify({
       id_encuesta: props.encuesta.id_encuesta,
       id_opcion: opcionSeleccionada.value

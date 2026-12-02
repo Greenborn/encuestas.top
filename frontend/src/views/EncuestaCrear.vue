@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import encuestasService from '@/services/encuestasService'
-import sessionModule from '../session/sessionModule';
+import { isAuthenticated } from '../session/sso';
 import { randomColor, isValidHexColor } from '@/utils/helpers'
 
 const router = useRouter()
@@ -78,12 +78,8 @@ const validarFormulario = () => {
 }
 
 const handleSubmit = async () => {
-    if (!sessionModule.isAuthenticated()) {
-      if (sessionModule.saveReturnUrl) {
-        sessionModule.saveReturnUrl('/encuestas/nueva');
-      } else {
-        localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva');
-      }
+    if (!isAuthenticated()) {
+      localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva');
       router.push('/registro-requerido');
       return;
     }

@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { sessionRoutes } from '../session';
-import sessionModule from '../session/sessionModule';
+import { isAuthenticated, getSSOLoginUrl, limpiarDatosPersonales } from '../session/sso';
 
 const routes = [
   {
@@ -46,7 +46,7 @@ const routes = [
     name: 'Login',
     beforeEnter: () => {
       // Redirigir directamente al SSO de Google
-      window.location.href = sessionModule.getSSOLoginUrl ? sessionModule.getSSOLoginUrl() : (import.meta.env.VITE_SSO_GOOGLE_URL || 'https://auth.greenborn.com.ar/auth/google');
+      window.location.href = getSSOLoginUrl();
     }
   },
   {
@@ -60,23 +60,27 @@ const router = createRouter({
   routes
 })
 
-// Guard global para rutas protegidas usando sessionModule
+// Guard global para rutas protegidas
 router.beforeEach((to, from, next) => {
   // Actualizar título de la página
   document.title = to.meta.title ? `${to.meta.title} - Encuestas.top` : 'Encuestas.top';
   // Verificar autenticación para rutas protegidas
-  if (to.meta.requiresAuth && !sessionModule.isAuthenticated()) {
+  if (to.meta.requiresAuth && !isAuthenticated()) {
     // Guardar la URL de destino para redirigir después del login
-    if (sessionModule.saveReturnUrl) {
-      sessionModule.saveReturnUrl(to.fullPath);
-    } else {
-      localStorage.setItem('encuestas_top_return_url', to.fullPath);
-    }
+    localStorage.setItem('encuestas_top_return_url', to.fullPath);
     // Redirigir a página de registro requerido
     next('/registro-requerido');
   } else {
     next();
   }
+});
+
+// El callback SSO guarda el token sin emitir evento: al terminar cada navegación
+// se avisa a la UI (NavBar) para que refresque el estado de sesión.
+router.afterEach(() => {
+  // El SsoCallback del paquete guarda el usuario con email/name: se limpia aquí
+  limpiarDatosPersonales();
+  window.dispatchEvent(new Event('app_encuestas_login'));
 });
 
 export default router

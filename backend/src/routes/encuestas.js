@@ -3,36 +3,35 @@ const router = express.Router();
 const EncuestasController = require('../controllers/encuestasController');
 const OpcionesController = require('../controllers/opcionesController');
 const VotosController = require('../controllers/votosController');
-const authSessionMiddleware = require('../middleware/authSessionMiddleware');
+const { authSesion, authSesionOpcional } = require('../auth/sso');
 const { votingLimiter, createPollLimiter } = require('../middleware/rateLimiter');
-const { authSessionMiddlewareOpcional } = require('../middleware/authSessionMiddleware');
 
 // Rutas de encuestas
 router.post('/', 
-  authSessionMiddleware,
+  authSesion,
   createPollLimiter,
   EncuestasController.validarCrearEncuesta(),
   EncuestasController.crearEncuesta
 );
 
 router.get('/', 
-  authSessionMiddlewareOpcional, 
+  authSesionOpcional, 
   EncuestasController.listarEncuestas
 );
 
 router.get('/:id', 
-  authSessionMiddlewareOpcional,
+  authSesionOpcional,
   EncuestasController.obtenerEncuesta
 );
 
 router.delete('/:id', 
-  authSessionMiddleware,
+  authSesion,
   EncuestasController.eliminarEncuesta
 );
 
 // Rutas de opciones de encuesta
 router.post('/:id/opciones', 
-  authSessionMiddleware,
+  authSesion,
   OpcionesController.validarOpcion(),
   OpcionesController.agregarOpcion
 );
@@ -42,19 +41,19 @@ router.get('/:id/opciones',
 );
 
 router.put('/:id/opciones/:opcionId', 
-  authSessionMiddleware,
+  authSesion,
   OpcionesController.validarActualizarOpcion(),
   OpcionesController.actualizarOpcion
 );
 
 router.delete('/:id/opciones/:opcionId', 
-  authSessionMiddleware,
+  authSesion,
   OpcionesController.eliminarOpcion
 );
 
 // Rutas de votación
 router.post('/:id/votar', 
-  authSessionMiddleware,
+  authSesion,
   votingLimiter,
   VotosController.validarVoto(),
   VotosController.votar

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import sessionModule from '../../session/sessionModule';
+import { isAuthenticated, getSessionData, getSSOLoginUrl, logout } from '../../session/sso';
 
 const router = useRouter()
 const isAuth = ref(false)
@@ -10,8 +10,8 @@ const userPhoto = ref('')
 const showMobileMenu = ref(false)
 
 const updateAuthStatus = () => {
-  isAuth.value = sessionModule.isAuthenticated();
-  const session = sessionModule.getSessionData ? sessionModule.getSessionData() : null;
+  isAuth.value = isAuthenticated();
+  const session = getSessionData();
   // El objeto puede ser { usuario, usuario_id, token, uniqueId }
   const user = session && (session.usuario || session.user);
   userData.value = user || null;
@@ -23,28 +23,20 @@ const updateAuthStatus = () => {
 }
 
 const handleLogout = () => {
-  if (sessionModule.logout) sessionModule.logout();
+  logout();
   updateAuthStatus();
   closeMobileMenu();
   router.push('/');
 }
 
 const handleLogin = () => {
-  if (sessionModule.saveReturnUrl) {
-    sessionModule.saveReturnUrl(router.currentRoute.value.fullPath);
-  } else {
-    localStorage.setItem('encuestas_top_return_url', router.currentRoute.value.fullPath);
-  }
-  window.location.href = sessionModule.getSSOLoginUrl();
+  localStorage.setItem('encuestas_top_return_url', router.currentRoute.value.fullPath);
+  window.location.href = getSSOLoginUrl();
 }
 
 const handleCreateEncuesta = () => {
   if (!isAuth.value) {
-    if (sessionModule.saveReturnUrl) {
-      sessionModule.saveReturnUrl('/encuestas/nueva');
-    } else {
-      localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva');
-    }
+    localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva');
     router.push('/registro-requerido');
   } else {
     router.push('/encuestas/nueva');

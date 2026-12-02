@@ -17,7 +17,7 @@ const opcionesOrdenadasPorVotos = computed(() => {
 });
 
 
-import sessionModule from '@/session/sessionModule'
+import { isAuthenticated } from '@/session/sso'
 
 const props = defineProps({
   encuesta: {
@@ -52,7 +52,7 @@ const encuestaExpirada = computed(() => {
 
 const puedeVotar = computed(() => {
   // Si no hay sesión activa, permitir votar (mostrar botón)
-  if (!sessionModule.isAuthenticated()) {
+  if (!isAuthenticated()) {
     return !encuestaExpirada.value
   }
   // Si hay sesión, usar la lógica original

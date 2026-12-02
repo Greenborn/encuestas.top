@@ -2,7 +2,7 @@
 import { ref, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import encuestasService from '@/services/encuestasService'
-import sessionModule from '../session/sessionModule';
+import { isAuthenticated } from '../session/sso';
 import { formatDate, isExpired } from '@/utils/helpers'
 import GraficoResultados from '@/components/GraficoResultados.vue'
 import CompartirModal from '@/components/CompartirModal.vue'
@@ -72,7 +72,7 @@ watch(
     const votoPendiente = localStorage.getItem('encuestas_top_voto_pendiente')
     const returnId = localStorage.getItem('encuestas_top_return_id')
     if (
-      sessionModule.isAuthenticated() &&
+      isAuthenticated() &&
       votoPendiente &&
       returnId &&
       !votoPendienteProcesado.value &&
@@ -170,14 +170,14 @@ const cancelarVotoPendiente = () => {
           <div class="card-body">
 
 
-            <div v-if="(!isExpired(encuesta.fecha_finalizacion) && (!encuesta.ya_voto || !sessionModule.isAuthenticated())) || puedeVotar" class="alert alert-info d-flex justify-content-between align-items-center">
+            <div v-if="(!isExpired(encuesta.fecha_finalizacion) && (!encuesta.ya_voto || !isAuthenticated())) || puedeVotar" class="alert alert-info d-flex justify-content-between align-items-center">
               <span>¿Ya votaste? Elegí tu opción y participá 🗳️</span>
               <button class="btn btn-primary" @click="handleVotar">
                 Votar Ahora
               </button>
             </div>
 
-            <div v-else-if="!isExpired(encuesta.fecha_finalizacion) && encuesta.ya_voto && sessionModule.isAuthenticated()" class="alert alert-warning">
+            <div v-else-if="!isExpired(encuesta.fecha_finalizacion) && encuesta.ya_voto && isAuthenticated()" class="alert alert-warning">
               Ya has votado en esta encuesta 👍
             </div>
 

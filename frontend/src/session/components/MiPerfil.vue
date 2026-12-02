@@ -19,24 +19,24 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
-import sessionModule from '../../session/sessionModule'
+import { getSessionData } from '../../session/sso'
 const usuario = ref({})
 const loading = ref(false)
 const cargarPerfil = async () => {
   loading.value = true;
   try {
-    const session = sessionModule.getSessionData();
+    const session = getSessionData();
     if (session && session.usuario_id && session.usuario) {
       usuario.value = session.usuario;
     }
   } catch (err) {
-    console.error('Error al cargar perfil desde sessionModule:', err);
+    console.error('Error al cargar perfil de sesión:', err);
   } finally {
     loading.value = false;
   }
 }
 onMounted(() => {
-  const session = sessionModule.getSessionData();
+  const session = getSessionData();
   if (session && session.usuario_id && session.usuario) {
     usuario.value = session.usuario;
   }

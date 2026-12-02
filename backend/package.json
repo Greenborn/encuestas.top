@@ -20,6 +20,7 @@
   "author": "Greenborn",
   "license": "ISC",
   "dependencies": {
+    "@greenborn/express-greenborn-sso-back": "^1.14.0",
     "axios": "^1.6.2",
     "chartjs-node-canvas": "^5.0.0",
     "cors": "^2.8.5",
