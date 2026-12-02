@@ -96,7 +96,8 @@ for d in "${VERSION_FILES[@]}"; do
     const src = fs.readFileSync(file, "utf8");
     const re = /("version"\s*:\s*")([^"]+)(")/;
     const m = src.match(re);
-    if (!m || m[2] !== from) { console.error(`${file}: versión inesperada (${m && m[2]})`); process.exit(1); }
+    if (!m) { console.error(`${file}: no tiene campo "version"`); process.exit(1); }
+    console.log(`${file}: ${m[2]} -> ${to}`);
     fs.writeFileSync(file, src.replace(re, `$1${to}$3`));
   ' "$f" "$CURRENT_VERSION" "$NEW_VERSION"
   git add "$d/package.json"
