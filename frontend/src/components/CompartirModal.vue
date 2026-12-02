@@ -1,9 +1,11 @@
 <script setup>
-import { ref, computed } from 'vue'
-import WhatsappIcon from '@/assets/icons/whatsapp.png'
+import { ref, computed, onBeforeUnmount } from 'vue'
+import { Link as LinkIcon, Check, Download } from 'lucide-vue-next'
+import html2canvas from 'html2canvas'
+import BaseModal from '@/components/ui/BaseModal.vue'
+import WhatsappIcon from '@/assets/icons/whatsapp.svg'
 import TwitterIcon from '@/assets/icons/x.png'
 import FacebookIcon from '@/assets/icons/facebook.webp'
-import html2canvas from 'html2canvas'
 import { copyToClipboard } from '@/utils/helpers'
 
 const props = defineProps({
@@ -17,358 +19,133 @@ const emit = defineEmits(['close'])
 
 const copiadoExitoso = ref(false)
 const descargandoImagen = ref(false)
+const aviso = ref(null)
+const graficoRef = ref(null)
+let timer = null
 
-const urlEncuesta = computed(() => {
-  return `https://social.encuesta.top/encuesta/${props.encuesta.id_encuesta}`
-})
+const urlEncuesta = computed(() => `https://social.encuesta.top/encuesta/${props.encuesta.id_encuesta}`)
 
 const handleCopiarEnlace = async () => {
+  aviso.value = null
   const success = await copyToClipboard(urlEncuesta.value)
   if (success) {
     copiadoExitoso.value = true
-    setTimeout(() => {
-      copiadoExitoso.value = false
-    }, 2000)
+    clearTimeout(timer)
+    timer = setTimeout(() => { copiadoExitoso.value = false }, 2000)
+  } else {
+    aviso.value = 'No pudimos copiar el enlace. Seleccionalo y copialo a mano.'
   }
 }
 
+const abrir = (url) => window.open(url, '_blank', 'noopener,noreferrer')
+
 const handleCompartirWhatsApp = () => {
   const texto = encodeURIComponent(`¡Votá en esta encuesta! ${props.encuesta.titulo}\n\n${urlEncuesta.value}`)
-  window.open(`https://wa.me/?text=${texto}`, '_blank')
+  abrir(`https://wa.me/?text=${texto}`)
 }
 
 const handleCompartirTwitter = () => {
   const texto = encodeURIComponent(`¡Votá en esta encuesta! ${props.encuesta.titulo}`)
   const url = encodeURIComponent(urlEncuesta.value)
-  window.open(`https://twitter.com/intent/tweet?text=${texto}&url=${url}`, '_blank')
+  abrir(`https://twitter.com/intent/tweet?text=${texto}&url=${url}`)
 }
 
 const handleCompartirFacebook = () => {
-  const url = encodeURIComponent(urlEncuesta.value)
-  window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank')
+  abrir(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(urlEncuesta.value)}`)
 }
 
-const graficoRef = ref(null)
-
 const handleDescargarImagen = async () => {
+  if (descargandoImagen.value) return
+  aviso.value = null
+  descargandoImagen.value = true
   try {
-    descargandoImagen.value = true
-    // Captura el área del gráfico y la tabla de resultados
     const graficoEl = graficoRef.value
-    if (!graficoEl) throw new Error('No se encontró el gráfico para capturar')
-    const canvas = await html2canvas(graficoEl, {
-      backgroundColor: null,
-      scale: 2
-    })
-    // Descargar la imagen
+    if (!graficoEl || !graficoEl.firstElementChild) throw new Error('No hay gráfico para capturar')
+    const canvas = await html2canvas(graficoEl, { backgroundColor: '#ffffff', scale: 2 })
     const link = document.createElement('a')
     link.download = `encuesta-${props.encuesta.id_encuesta}-resultados.png`
     link.href = canvas.toDataURL('image/png')
     link.click()
   } catch (error) {
-    console.error('Error al descargar imagen:', error)
-    alert('Error al generar la imagen')
+    console.error('Error al generar la imagen:', error)
+    aviso.value = 'No pudimos generar la imagen. Intentá de nuevo.'
   } finally {
     descargandoImagen.value = false
   }
 }
 
-const handleClose = () => {
-  emit('close')
-}
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <div class="modal-backdrop" @click.self="handleClose">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h3 class="modal-title">📤 Compartir Encuesta</h3>
-          <button type="button" class="btn-close" @click="handleClose">&times;</button>
-        </div>
-
-
-        <div class="modal-body">
-          <div class="encuesta-preview">
-            <h4 class="preview-titulo">{{ encuesta.titulo }}</h4>
-            <p class="preview-descripcion">{{ encuesta.descripcion }}</p>
-          </div>
-
-          <div class="compartir-seccion">
-            <h5 class="seccion-titulo">Compartir por enlace</h5>
-            <div class="input-group mb-3">
-              <input 
-                type="text" 
-                class="form-control" 
-                :value="urlEncuesta" 
-                readonly
-              >
-              <button 
-                class="btn btn-outline-primary" 
-                type="button"
-                @click="handleCopiarEnlace"
-              >
-                {{ copiadoExitoso ? '✓ Copiado' : '📋 Copiar' }}
-              </button>
-            </div>
-          </div>
-
-          <div class="compartir-seccion">
-            <h5 class="seccion-titulo">Compartir en redes sociales</h5>
-            <div class="redes-sociales">
-              <button 
-                class="btn btn-social btn-whatsapp"
-                @click="handleCompartirWhatsApp"
-              >
-                <span class="social-icon">
-                </span>
-                WhatsApp
-              </button>
-              <button 
-                class="btn btn-social btn-twitter"
-                @click="handleCompartirTwitter"
-              >
-                <span class="social-icon">
-                </span>
-                X
-              </button>
-              <button 
-                class="btn btn-social btn-facebook"
-                @click="handleCompartirFacebook"
-              >
-                <span class="social-icon">
-                </span>
-                Facebook
-              </button>
-            </div>
-          </div>
-
-          <!-- Contenedor del gráfico y tabla para capturar -->
-          <div ref="graficoRef">
-            <slot name="grafico" />
-          </div>
-
-          <div class="compartir-seccion">
-            <h5 class="seccion-titulo">Descargar como imagen</h5>
-            <button 
-              class="btn btn-primary w-100"
-              @click="handleDescargarImagen"
-              :disabled="descargandoImagen"
-            >
-              <span v-if="descargandoImagen" class="spinner-border spinner-border-sm me-2"></span>
-              {{ descargandoImagen ? 'Generando imagen...' : '💾 Descargar Imagen' }}
-            </button>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button 
-            type="button" 
-            class="btn btn-secondary" 
-            @click="handleClose"
-          >
-            Cerrar
-          </button>
-        </div>
-      </div>
+  <BaseModal title="Compartir encuesta" @close="emit('close')">
+    <div class="cm-preview">
+      <h3 class="cm-titulo">{{ encuesta.titulo }}</h3>
+      <p v-if="encuesta.descripcion" class="cm-descripcion">{{ encuesta.descripcion }}</p>
     </div>
-  </div>
+
+    <div v-if="aviso" class="alert alert-warning" role="alert">{{ aviso }}</div>
+
+    <section class="cm-seccion">
+      <h3 class="cm-seccion-titulo">Compartir por enlace</h3>
+      <div class="input-group">
+        <input type="text" class="form-control" :value="urlEncuesta" readonly aria-label="Enlace de la encuesta">
+        <button class="btn btn-outline-primary" type="button" @click="handleCopiarEnlace">
+          <Check v-if="copiadoExitoso" :size="18" aria-hidden="true" />
+          <LinkIcon v-else :size="18" aria-hidden="true" />
+          <span class="ms-1" role="status">{{ copiadoExitoso ? 'Copiado' : 'Copiar' }}</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="cm-seccion">
+      <h3 class="cm-seccion-titulo">Compartir en redes</h3>
+      <div class="cm-redes">
+        <button type="button" class="btn btn-outline-secondary cm-red" @click="handleCompartirWhatsApp">
+          <img :src="WhatsappIcon" alt="" width="28" height="28" class="cm-icono">WhatsApp
+        </button>
+        <button type="button" class="btn btn-outline-secondary cm-red" @click="handleCompartirTwitter">
+          <img :src="TwitterIcon" alt="" width="28" height="28" class="cm-icono cm-icono-x">X
+        </button>
+        <button type="button" class="btn btn-outline-secondary cm-red" @click="handleCompartirFacebook">
+          <img :src="FacebookIcon" alt="" width="28" height="28" class="cm-icono">Facebook
+        </button>
+      </div>
+    </section>
+
+    <div v-if="$slots.grafico" ref="graficoRef" class="cm-captura">
+      <slot name="grafico" />
+    </div>
+
+    <section v-if="$slots.grafico" class="cm-seccion">
+      <h3 class="cm-seccion-titulo">Descargar como imagen</h3>
+      <button type="button" class="btn btn-primary w-100" :disabled="descargandoImagen" @click="handleDescargarImagen">
+        <span v-if="descargandoImagen" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+        <Download v-else :size="18" class="me-2" aria-hidden="true" />
+        {{ descargandoImagen ? 'Generando imagen' : 'Descargar imagen' }}
+      </button>
+    </section>
+
+    <template #footer>
+      <button type="button" class="btn btn-outline-secondary" @click="emit('close')">Cerrar</button>
+    </template>
+  </BaseModal>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1050;
+.cm-preview {
+  background: var(--c-accent-soft);
+  border-radius: var(--radius);
   padding: 1rem;
+  margin-bottom: 1.25rem;
 }
-
-.modal-dialog {
-  max-width: 600px;
-  width: 100%;
-  animation: slideIn 0.3s ease;
-}
-
-@keyframes slideIn {
-  from {
-    transform: translateY(-50px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.modal-content {
-  background: white;
-  border-radius: 15px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
-}
-
-.modal-header {
-  background: linear-gradient(135deg, #74ACDF 0%, #0057B7 100%);
-  color: white;
-  padding: 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.btn-close {
-  background: transparent;
-  color: #fff;
-  font-size: 1.5rem;
-  border: none;
-  border-radius: 50%;
-  padding: 0;
-  cursor: pointer;
-  line-height: 1;
-  transition: background 0.2s;
-}
-.btn-close:hover {
-  background: rgba(255,255,255,0.2);
-}
-
-.modal-body {
-  padding: 2rem;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-.encuesta-preview {
-  background: linear-gradient(135deg, rgba(116, 172, 223, 0.1) 0%, rgba(0, 87, 183, 0.1) 100%);
-  padding: 1.5rem;
-  border-radius: 10px;
-  margin-bottom: 2rem;
-  border-left: 4px solid #0057B7;
-}
-
-.preview-titulo {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: #0057B7;
-  margin-bottom: 0.5rem;
-}
-
-.preview-descripcion {
-  color: #666;
-  margin: 0;
-}
-
-.compartir-seccion {
-  margin-bottom: 2rem;
-}
-
-.seccion-titulo {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #0057B7;
-  margin-bottom: 1rem;
-}
-
-.input-group .form-control {
-  border: 2px solid #74ACDF;
-}
-
-.input-group .form-control:focus {
-  border-color: #0057B7;
-  box-shadow: none;
-}
-
-.redes-sociales {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1rem;
-}
-
-.btn-social {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  font-weight: 600;
-  border: none;
-  border-radius: 10px;
-  transition: all 0.3s ease;
-}
-
-.social-icon {
-  font-size: 1.3rem;
-}
-
-.btn-whatsapp {
-  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
-  color: white;
-}
-
-.btn-whatsapp:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);
-}
-
-.btn-twitter {
-  background: linear-gradient(135deg, #000000 0%, #000000 100%);
-  color: white;
-}
-
-.btn-twitter:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(29, 161, 242, 0.3);
-}
-
-.btn-facebook {
-  background: linear-gradient(135deg, #1877F2 0%, #0d5dbf 100%);
-  color: white;
-}
-
-.btn-facebook:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(24, 119, 242, 0.3);
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, #0057B7 0%, #74ACDF 100%);
-  border: none;
-  padding: 0.75rem;
-  font-weight: 600;
-}
-
-.btn-primary:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 87, 183, 0.3);
-}
-
-.modal-footer {
-  padding: 1rem 2rem;
-  background-color: #f8f9fa;
-  border-top: 1px solid #e9ecef;
-  display: flex;
-  justify-content: flex-end;
-}
-
-@media (max-width: 576px) {
-  .modal-body {
-    padding: 1.5rem;
-  }
-  
-  .redes-sociales {
-    grid-template-columns: 1fr;
-  }
-}
+.cm-titulo { font-size: 1.1rem; margin: 0 0 0.25rem; overflow-wrap: anywhere; }
+.cm-descripcion { color: var(--c-ink-2); margin: 0; overflow-wrap: anywhere; }
+.cm-seccion { margin-bottom: 1.25rem; }
+.cm-seccion-titulo { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+.cm-redes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; }
+.cm-red { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; }
+.cm-icono { width: 28px; height: 28px; object-fit: contain; }
+.cm-icono-x { object-fit: cover; }
+.cm-captura { background: var(--c-surface); margin-bottom: 1.25rem; }
 </style>

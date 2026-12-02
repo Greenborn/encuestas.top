@@ -9,11 +9,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.0",
     "@greenborn/vue-greenborn-sso-front": "^1.8.2",
     "axios": "^1.6.7",
     "bootstrap": "^5.3.3",
     "chart.js": "^4.4.1",
     "html2canvas": "^1.4.1",
+    "lucide-vue-next": "^1.0.0",
     "vue": "^3.4.21",
     "vue-router": "^4.3.0"
   },

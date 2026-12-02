@@ -13,31 +13,31 @@ const routes = [
     path: '/encuestas',
     name: 'EncuestasLista',
     component: () => import('@/views/EncuestasLista.vue'),
-    meta: { title: 'Encuestas Públicas' }
+    meta: { title: 'Encuestas públicas' }
   },
   {
     path: '/encuestas/nueva',
     name: 'EncuestaCrear',
     component: () => import('@/views/EncuestaCrear.vue'),
-    meta: { title: 'Crear Encuesta', requiresAuth: true }
+    meta: { title: 'Crear encuesta', requiresAuth: true }
   },
   {
     path: '/encuestas/:id',
     name: 'EncuestaDetalle',
     component: () => import('@/views/EncuestaDetalle.vue'),
-    meta: { title: 'Detalle de Encuesta' }
+    meta: { title: 'Detalle de la encuesta' }
   },
   {
     path: '/encuestas/:id/resultados',
     name: 'EncuestaResultados',
     component: () => import('@/views/EncuestaDetalle.vue'),
-    meta: { title: 'Resultados de Encuesta' }
+    meta: { title: 'Resultados de la encuesta' }
   },
   {
     path: '/restringida',
     name: 'Restringida',
   component: () => import('@/session/components/RegistroRequerido.vue'),
-    meta: { title: 'Área Restringida' }
+    meta: { title: 'Área restringida' }
   },
   // Rutas de sesión del módulo
   ...sessionRoutes,
@@ -63,7 +63,7 @@ const router = createRouter({
 // Guard global para rutas protegidas
 router.beforeEach((to, from, next) => {
   // Actualizar título de la página
-  document.title = to.meta.title ? `${to.meta.title} - Encuestas.top` : 'Encuestas.top';
+  document.title = to.meta.title ? `${to.meta.title} · Encuesta.top` : 'Encuesta.top';
   // Verificar autenticación para rutas protegidas
   if (to.meta.requiresAuth && !isAuthenticated()) {
     // Guardar la URL de destino para redirigir después del login

@@ -1,313 +1,197 @@
 <script setup>
-import { useRouter } from 'vue-router'
-import EncuestasListaHome from './EncuestasListaHome.vue'
+import { Search, PlusCircle, Vote, Share2, ShieldCheck, ArrowRight } from 'lucide-vue-next'
+import EncuestasExplorer from '@/components/EncuestasExplorer.vue'
+import ResultBar from '@/components/ui/ResultBar.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import { OPTION_COLORS } from '@/utils/helpers'
 
-const router = useRouter()
-
-const navigateTo = (path) => {
-  router.push(path)
-}
+// Encuesta ilustrativa: solo para mostrar cómo se ve, no son datos reales.
+const ejemplo = [
+  { label: 'Mate amargo', votes: 12, percent: 48, color: OPTION_COLORS[0] },
+  { label: 'Mate dulce', votes: 8, percent: 32, color: OPTION_COLORS[1] },
+  { label: 'Mate cocido', votes: 5, percent: 20, color: OPTION_COLORS[2] }
+]
 </script>
 
 <template>
-  <div class="home-container">
-    <div class="hero-section">
+  <div class="home">
+    <section class="hero" aria-labelledby="hero-title">
       <div class="container">
-        <div class="row align-items-center">
+        <div class="row align-items-center gy-4 gx-lg-5">
           <div class="col-lg-6">
-            <h1 class="hero-title">
-              Votá y Polemizá 🗳️
-            </h1>
-            <p class="hero-subtitle">
-              La forma más divertida de crear encuestas, votar sobre diferentes temas 
-              y compartir tu opinión con el mundo.
-              <br><br><small class="greenborn-credit">Un desarrollo de <a href="https://greenborn.com.ar" target="_blank" class="greenborn-link">Greenborn Software</a></small>
+            <p class="hero-eyebrow">Encuestas para charlar en serio (o no tanto)</p>
+            <h1 id="hero-title" class="hero-title">¿Vos qué opinás?</h1>
+            <p class="hero-lead">
+              Creá una encuesta en minutos, compartila con quien quieras y mirá los resultados a medida que llegan los votos.
             </p>
-            <div class="hero-buttons">
-              <button 
-                class="btn btn-primary btn-lg me-3 mb-3" 
-                @click="navigateTo('/encuestas')"
-              >
-                📋 Ver Encuestas
-              </button>
-              <button 
-                class="btn btn-outline-primary btn-lg mb-3" 
-                @click="navigateTo('/encuestas/nueva')"
-              >
-                ➕ Crear Encuesta
-              </button>
+            <div class="hero-actions">
+              <router-link to="/encuestas" class="btn btn-primary btn-lg">
+                <Search :size="20" aria-hidden="true" /> Ver encuestas
+              </router-link>
+              <router-link to="/encuestas/nueva" class="btn btn-outline-primary btn-lg">
+                <PlusCircle :size="20" aria-hidden="true" /> Crear encuesta
+              </router-link>
             </div>
           </div>
           <div class="col-lg-6">
-            
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="features-section">
-      <div class="container">
-        <h2 class="text-center mb-5">¿Cómo funciona?</h2>
-        <div class="row g-4">
-          <div class="col-md-4">
-            <div class="feature-card">
-              <div class="feature-icon">🔍</div>
-              <h3 class="feature-title">Explorá</h3>
-              <p class="feature-text">
-                Descubrí encuestas públicas sobre temas variados. 
-                Desde deportes hasta política, hay algo para todos.
-              </p>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="feature-card">
-              <div class="feature-icon">🗳️</div>
-              <h3 class="feature-title">Votá</h3>
-              <p class="feature-text">
-                Expresá tu opinión votando en las encuestas que más te interesen. 
-                Tu voz cuenta y puede marcar la diferencia.
-              </p>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="feature-card">
-              <div class="feature-icon">📢</div>
-              <h3 class="feature-title">Compartí</h3>
-              <p class="feature-text">
-                Compartí encuestas con tus amigos y en redes sociales. 
-                Generá debate y conocé diferentes opiniones.
-              </p>
-            </div>
-            </div>
-            <div class="col-md-4">
-              <div class="feature-card">
-                <div class="feature-icon">🔒</div>
-                <h3 class="feature-title">Privacidad</h3>
-                <p class="feature-text">
-                  No compartimos información sobre tus preferencias de voto. El email solo se utiliza para validar tu usuario y asegurar que cada persona vote una sola vez <small>(en la medida de lo posible).</small> y el nombre no se almacena en la base de datos del sistema de votación 
-                </p>
+            <figure class="sample" aria-label="Ejemplo ilustrativo de una encuesta">
+              <div class="sample-top">
+                <span class="sample-tag">Ejemplo</span>
+                <StatusBadge :expired="false" />
               </div>
+              <figcaption class="sample-question">¿Cómo tomás el mate?</figcaption>
+              <div class="sample-bars">
+                <ResultBar
+                  v-for="(o, i) in ejemplo"
+                  :key="o.label"
+                  :label="o.label"
+                  :color="o.color"
+                  :votes="o.votes"
+                  :percent="o.percent"
+                  :highlight="i === 0"
+                />
+              </div>
+              <p class="sample-note">Así se ven los resultados de una encuesta. Los datos son de muestra.</p>
+            </figure>
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="cta-section">
-      <div class="container text-center">
-        <h2 class="cta-title">¿Listo para participar?</h2>
-        <p class="cta-text">
-          Creá tu propia encuesta en minutos y empezá a recibir votos.
-        </p>
-        <button 
-          class="btn btn-light btn-lg" 
-          @click="navigateTo('/encuestas/nueva')"
-        >
-          Crear mi primera encuesta 🚀
-        </button>
+    <section class="explorer-section">
+      <div class="container">
+        <EncuestasExplorer compact />
       </div>
-    </div>
+    </section>
 
-    <!-- Vista de encuestas activas -->
-    <div class="home-encuestas-section mt-5 mb-5">
-      <EncuestasListaHome />
-    </div>
+    <section class="steps" aria-labelledby="steps-title">
+      <div class="container">
+        <h2 id="steps-title" class="section-title">Cómo funciona</h2>
+        <ol class="steps-list">
+          <li class="step">
+            <span class="step-icon"><Search :size="22" aria-hidden="true" /></span>
+            <h3>Explorá</h3>
+            <p>Descubrí encuestas públicas sobre temas variados y buscá las que te interesen.</p>
+          </li>
+          <li class="step">
+            <span class="step-icon"><Vote :size="22" aria-hidden="true" /></span>
+            <h3>Votá</h3>
+            <p>Elegí la opción que más te representa. Tu voz cuenta y suma al resultado.</p>
+          </li>
+          <li class="step">
+            <span class="step-icon"><Share2 :size="22" aria-hidden="true" /></span>
+            <h3>Compartí</h3>
+            <p>Mandá la encuesta a tus amigos y en redes para conocer más opiniones.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="privacy" aria-labelledby="privacy-title">
+      <div class="container">
+        <div class="privacy-card">
+          <span class="step-icon"><ShieldCheck :size="22" aria-hidden="true" /></span>
+          <div>
+            <h2 id="privacy-title" class="privacy-title">Tu privacidad</h2>
+            <p>
+              No compartimos información sobre tus preferencias de voto. El email solo se utiliza para validar tu usuario y asegurar que cada persona vote una sola vez <small>(en la medida de lo posible)</small>, y el nombre no se almacena en la base de datos del sistema de votación.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="container">
+        <div class="cta-box">
+          <div>
+            <h2 id="cta-title" class="cta-title">¿Tenés algo para preguntar?</h2>
+            <p class="cta-text">Creá tu propia encuesta en minutos y empezá a recibir votos.</p>
+          </div>
+          <router-link to="/encuestas/nueva" class="btn btn-primary btn-lg">
+            Crear mi primera encuesta <ArrowRight :size="20" aria-hidden="true" />
+          </router-link>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.home-container {
-  min-height: 100vh;
-}
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
 
-.hero-section {
-  position: relative;
-  color: white;
-  padding: 100px 0 80px;
-  margin-top: -80px;
-  overflow: hidden;
-}
+.hero { padding: 3rem 0 3.5rem; background: var(--c-accent-soft); border-bottom: 1px solid var(--c-border); }
+.hero-eyebrow { color: var(--c-primary); font-weight: 600; margin-bottom: 0.75rem; }
+.hero-title { font-size: clamp(2.5rem, 7vw, 4rem); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 1rem; }
+.hero-lead { font-size: 1.2rem; color: var(--c-ink-2); max-width: 34rem; margin-bottom: 1.75rem; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
-.hero-section::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: url('/fondo_home_1.jpeg') center 25%/cover no-repeat;
-  z-index: 1;
-}
-
-.hero-section::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, #74ACDF99 0%, #0057B799 100%);
-  z-index: 2;
-}
-
-
-.hero-title {
-  font-size: 3.5rem;
-  font-weight: 800;
-  margin-bottom: 1.5rem;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
-}
-.hero-section > .container {
-  position: relative;
-  z-index: 3;
-}
-.hero-subtitle {
-  font-size: 1.3rem;
-  margin-bottom: 2rem;
-  opacity: 0.95;
-  line-height: 1.6;
-}
-
-.hero-buttons .btn {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.hero-buttons .btn-primary {
-  background-color: white;
-  color: white;
-  border: 2px solid white;
-}
-
-.hero-buttons .btn-primary:hover {
-  background-color: #f0f0f0;
-  transform: translateY(-2px);
-}
-
-.hero-buttons .btn-outline-primary {
-  border-color: white;
-  color: white;
-}
-
-.hero-buttons .btn-outline-primary:hover {
-  background-color: white;
-  color: #0057B7;
-  transform: translateY(-2px);
-}
-
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-20px);
-  }
-}
-
-.img-responsive{
-  max-width: 100%;
-  height: auto;
-}
-
-.features-section {
-  padding: 80px 0;
-  background-color: #f8f9fa;
-}
-
-.feature-card {
-  background: white;
-  padding: 2.5rem;
-  border-radius: 15px;
-  text-align: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-  height: 100%;
-}
-
-.feature-card:hover {
-  transform: translateY(-10px);
-  box-shadow: 0 8px 24px rgba(0, 87, 183, 0.2);
-}
-
-.feature-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
-}
-
-.feature-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0057B7;
-  margin-bottom: 1rem;
-}
-
-.feature-text {
-  color: #666;
-  line-height: 1.6;
+.sample {
   margin: 0;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1.5rem;
 }
-
-.cta-section {
-  background: linear-gradient(135deg, #0057B7 0%, #74ACDF 100%);
-  color: white;
-  padding: 80px 0;
-}
-
-.cta-title {
-  font-size: 2.5rem;
+.sample-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.sample-tag {
+  font-size: 0.8125rem;
   font-weight: 700;
-  margin-bottom: 1rem;
+  color: var(--c-ink);
+  border: 1px dashed var(--c-ink-2);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+}
+.sample-question { font-size: 1.35rem; font-weight: 700; color: var(--c-ink); margin-bottom: 1.25rem; }
+.sample-bars { display: grid; gap: 1rem; }
+.sample-note { margin: 1.25rem 0 0; font-size: 0.875rem; color: var(--c-ink-2); }
+
+.explorer-section { padding: 3.5rem 0 1rem; }
+
+.section-title { font-size: 1.75rem; margin-bottom: 1.5rem; }
+.steps { padding: 3rem 0 1rem; }
+.steps-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: 1fr; }
+.step { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 1.5rem; }
+.step h3 { margin-bottom: 0.4rem; }
+.step p { margin: 0; color: var(--c-ink-2); }
+.step-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin-bottom: 0.9rem;
+  border-radius: var(--radius-sm); background: var(--c-accent-soft); color: var(--c-primary);
+  flex-shrink: 0;
 }
 
-.cta-text {
-  font-size: 1.2rem;
-  margin-bottom: 2rem;
-  opacity: 0.95;
+.privacy { padding: 2rem 0 1rem; }
+.privacy-card {
+  display: flex; gap: 1rem; align-items: flex-start;
+  border-left: 4px solid var(--c-accent);
+  background: var(--c-surface);
+  border-radius: var(--radius);
+  border-top: 1px solid var(--c-border); border-right: 1px solid var(--c-border); border-bottom: 1px solid var(--c-border);
+  padding: 1.5rem;
 }
+.privacy-card .step-icon { margin-bottom: 0; }
+.privacy-title { font-size: 1.25rem; margin-bottom: 0.4rem; }
+.privacy-card p { margin: 0; color: var(--c-ink-2); max-width: 46rem; }
 
-.cta-section .btn-light {
-  padding: 1rem 2.5rem;
-  font-size: 1.1rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+.cta { padding: 2rem 0 0; }
+.cta-box {
+  display: flex; flex-direction: column; gap: 1.25rem; align-items: flex-start;
+  background: var(--c-surface); border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg); padding: 2rem;
 }
+.cta-title { font-size: 1.6rem; margin-bottom: 0.35rem; }
+.cta-text { margin: 0; color: var(--c-ink-2); }
 
-.cta-section .btn-light:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+@media (min-width: 768px) {
+  .hero { padding: 4.5rem 0 5rem; }
+  .steps-list { grid-template-columns: repeat(3, 1fr); }
+  .cta-box { flex-direction: row; align-items: center; justify-content: space-between; padding: 2.5rem; }
 }
-
-@media (max-width: 991px) {
-  .hero-title {
-    font-size: 2.5rem;
-  }
-  
-  .hero-subtitle {
-    font-size: 1.1rem;
-  }
-}
-
-@media (max-width: 576px) {
-  .hero-title {
-    font-size: 2rem;
-  }
-  
-  .hero-buttons .btn {
-    display: block;
-    width: 100%;
-  }
-}
-
-
-/* Estilos para el crédito de Greenborn */
-.greenborn-credit {
-  font-size: 0.85em;
-}
-.greenborn-link {
-  color: #5fee0c;
-  text-decoration: underline;
-  font-size: 0.95em;
-}
-/* Opcional: color más oscuro al pasar el mouse */
-.greenborn-link:hover {
-  color: #dfc21c;
+@media (max-width: 575.98px) {
+  .hero-actions .btn { width: 100%; }
+  .cta-box .btn { width: 100%; }
+  .privacy-card { flex-direction: column; }
 }
 </style>

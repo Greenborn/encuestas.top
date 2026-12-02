@@ -1,312 +1,314 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
-import { isAuthenticated } from '../session/sso';
-import { formatDate, isExpired } from '@/utils/helpers'
+import { isAuthenticated } from '../session/sso'
+import { isExpired, formatDateShort, textoCierre } from '@/utils/helpers'
 import GraficoResultados from '@/components/GraficoResultados.vue'
 import CompartirModal from '@/components/CompartirModal.vue'
 import VotarModal from '@/components/VotarModal.vue'
 import ConfirmarVotoModal from '@/components/ConfirmarVotoModal.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import LoadingState from '@/components/ui/LoadingState.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+
+const KEY_PENDIENTE = 'encuestas_top_voto_pendiente'
+const KEY_RETURN = 'encuestas_top_return_id'
+
+// Rechazos definitivos del backend: reintentar no sirve
+const ERRORES_DEFINITIVOS = {
+  ALREADY_VOTED: 'Ya habías votado en esta encuesta, así que no hace falta que lo hagas de nuevo.',
+  POLL_FINISHED: 'La encuesta ya cerró y no se puede votar.',
+  OPTION_NOT_FOUND: 'La opción que habías elegido ya no existe en esta encuesta.',
+  POLL_NOT_FOUND: 'No encontramos la encuesta en la que querías votar.'
+}
 
 const router = useRouter()
 const route = useRoute()
-
-
 
 const encuesta = ref(null)
 const loading = ref(true)
 const error = ref(null)
 const showCompartirModal = ref(false)
 const showVotarModal = ref(false)
-const puedeVotar = ref(false)
-const votoPendienteProcesado = ref(false)
 const showConfirmarVotoModal = ref(false)
 const opcionPendiente = ref(null)
+const votoPendienteProcesado = ref(false)
+const gracias = ref(false)
+const errorVotoPendiente = ref(null) // { mensaje, reintentable }
+const enviandoPendiente = ref(false)
+let cargaSeq = 0
 
-const cargarDatos = async () => {
+const cerrada = computed(() => !!encuesta.value && isExpired(encuesta.value.fecha_finalizacion))
+const logueado = computed(() => isAuthenticated())
+const puedeVotar = computed(() => !!encuesta.value && !cerrada.value && (!logueado.value || !encuesta.value.ya_voto))
+const yaVoto = computed(() => !!encuesta.value && logueado.value && !!encuesta.value.ya_voto)
+const hayOpciones = computed(() => !!encuesta.value && Array.isArray(encuesta.value.opciones) && encuesta.value.opciones.length > 0)
+
+const cargarDatos = async ({ silencioso = false } = {}) => {
+  const seq = ++cargaSeq
+  const id = route.params.id
+  if (!silencioso) loading.value = true
+  error.value = null
   try {
-    loading.value = true
-    error.value = null
-    const id = route.params.id
-    const encuestaData = await encuestasService.getEncuesta(id)
-  encuesta.value = encuestaData.data
-  puedeVotar.value = encuestaData.data && encuestaData.data.puede_votar
+    const res = await encuestasService.getEncuesta(id)
+    if (seq !== cargaSeq) return
+    encuesta.value = res.data
   } catch (err) {
-    error.value = 'Error al cargar la encuesta. Por favor, intenta nuevamente.'
+    if (seq !== cargaSeq) return
     console.error('Error cargando encuesta:', err)
+    if (!silencioso) encuesta.value = null
+    error.value = err?.response?.status === 404
+      ? 'No encontramos esta encuesta. Puede que se haya eliminado o que el enlace esté incompleto.'
+      : 'No pudimos cargar la encuesta. Revisá tu conexión e intentá de nuevo.'
   } finally {
-    loading.value = false
+    if (seq === cargaSeq) loading.value = false
   }
 }
 
-
-const handleVotar = () => {
-  // Si no hay sesión, mostrar modal de votar (el modal se encarga de guardar voto pendiente y redirigir a login)
-  showVotarModal.value = true
+const limpiarPendiente = () => {
+  localStorage.removeItem(KEY_PENDIENTE)
+  localStorage.removeItem(KEY_RETURN)
 }
 
+const resetEstado = () => {
+  encuesta.value = null
+  opcionPendiente.value = null
+  votoPendienteProcesado.value = false
+  showConfirmarVotoModal.value = false
+  showVotarModal.value = false
+  showCompartirModal.value = false
+  gracias.value = false
+  errorVotoPendiente.value = null
+}
+
+const handleVotar = () => { showVotarModal.value = true }
 
 const handleVotoExitoso = () => {
   showVotarModal.value = false
-  cargarDatos() // Recargar datos
+  gracias.value = true
+  cargarDatos({ silencioso: true })
 }
 
-const handleCompartir = () => {
-  showCompartirModal.value = true
-}
+const handleCompartir = () => { showCompartirModal.value = true }
 
-const handleVolver = () => {
-  router.push('/encuestas')
-}
+onMounted(cargarDatos)
 
+onBeforeUnmount(() => { cargaSeq++ })
 
-onMounted(() => {
+// Al cambiar de /encuestas/1 a /encuestas/2 el componente se reutiliza
+watch(() => route.params.id, (nuevo, viejo) => {
+  if (nuevo === viejo || nuevo === undefined) return
+  resetEstado()
   cargarDatos()
 })
 
-// Mostrar modal de confirmación de voto tras login cuando encuesta y opciones estén listas
-watch(
-  [() => encuesta.value, () => encuesta.value && encuesta.value.opciones],
-  ([enc, opciones]) => {
-    const votoPendiente = localStorage.getItem('encuestas_top_voto_pendiente')
-    const returnId = localStorage.getItem('encuestas_top_return_id')
-    if (
-      isAuthenticated() &&
-      votoPendiente &&
-      returnId &&
-      !votoPendienteProcesado.value &&
-      String(returnId) === String(route.params.id) &&
-      enc && enc.opciones && enc.opciones.length > 0
-    ) {
-      try {
-        const { id_encuesta, id_opcion } = JSON.parse(votoPendiente)
-        if (id_encuesta == route.params.id && id_opcion) {
-          const opcion = enc.opciones.find(o => o.id_opcion == id_opcion)
-          if (opcion) {
-            opcionPendiente.value = opcion
-            showConfirmarVotoModal.value = true
-          }
-        }
-      } catch {}
-    }
-  },
-  { immediate: true }
-)
-
-const confirmarVotoPendiente = async () => {
-  const votoPendiente = localStorage.getItem('encuestas_top_voto_pendiente')
-  if (!votoPendiente) return
+// Mostrar la confirmación del voto pendiente tras iniciar sesión
+const evaluarVotoPendiente = (enc) => {
+  const votoPendiente = localStorage.getItem(KEY_PENDIENTE)
+  const returnId = localStorage.getItem(KEY_RETURN)
+  if (
+    !isAuthenticated() || !votoPendiente || !returnId ||
+    votoPendienteProcesado.value ||
+    String(returnId) !== String(route.params.id) ||
+    !enc || !enc.opciones || enc.opciones.length === 0
+  ) return
   try {
     const { id_encuesta, id_opcion } = JSON.parse(votoPendiente)
+    if (String(id_encuesta) !== String(route.params.id) || !id_opcion) return
     votoPendienteProcesado.value = true
-    await encuestasService.votar(id_encuesta, { id_opcion })
-    localStorage.removeItem('encuestas_top_voto_pendiente')
-    localStorage.removeItem('encuestas_top_return_id')
-    showConfirmarVotoModal.value = false
-    cargarDatos()
+    if (isExpired(enc.fecha_finalizacion)) {
+      limpiarPendiente()
+      errorVotoPendiente.value = { mensaje: ERRORES_DEFINITIVOS.POLL_FINISHED, reintentable: false }
+      return
+    }
+    if (enc.ya_voto) {
+      limpiarPendiente()
+      errorVotoPendiente.value = { mensaje: ERRORES_DEFINITIVOS.ALREADY_VOTED, reintentable: false }
+      return
+    }
+    const opcion = enc.opciones.find(o => o.id_opcion == id_opcion)
+    if (!opcion) {
+      limpiarPendiente()
+      errorVotoPendiente.value = { mensaje: ERRORES_DEFINITIVOS.OPTION_NOT_FOUND, reintentable: false }
+      return
+    }
+    opcionPendiente.value = opcion
+    showConfirmarVotoModal.value = true
   } catch {
-    // Si falla, no borrar el voto pendiente para reintentar
-    showConfirmarVotoModal.value = false
+    limpiarPendiente()
   }
 }
 
-const cancelarVotoPendiente = () => {
-  localStorage.removeItem('encuestas_top_voto_pendiente')
-  localStorage.removeItem('encuestas_top_return_id')
+watch(() => encuesta.value, evaluarVotoPendiente, { immediate: true })
+
+const confirmarVotoPendiente = async () => {
+  if (enviandoPendiente.value) return
+  const votoPendiente = localStorage.getItem(KEY_PENDIENTE)
+  if (!votoPendiente) { showConfirmarVotoModal.value = false; return }
+  enviandoPendiente.value = true
+  errorVotoPendiente.value = null
+  try {
+    const { id_encuesta, id_opcion } = JSON.parse(votoPendiente)
+    await encuestasService.votar(id_encuesta, { id_opcion })
+    limpiarPendiente()
+    showConfirmarVotoModal.value = false
+    gracias.value = true
+    cargarDatos({ silencioso: true })
+  } catch (err) {
+    showConfirmarVotoModal.value = false
+    const codigo = err?.response?.data?.error
+    if (codigo && ERRORES_DEFINITIVOS[codigo]) {
+      limpiarPendiente()
+      errorVotoPendiente.value = { mensaje: ERRORES_DEFINITIVOS[codigo], reintentable: false }
+      if (codigo === 'ALREADY_VOTED' || codigo === 'POLL_FINISHED') cargarDatos({ silencioso: true })
+    } else {
+      // Error de red, sesión vencida o del servidor: se conserva el voto para reintentar
+      errorVotoPendiente.value = {
+        mensaje: 'No pudimos registrar tu voto. Tu elección sigue guardada: probá de nuevo en unos instantes.',
+        reintentable: true
+      }
+    }
+  } finally {
+    enviandoPendiente.value = false
+  }
+}
+
+const reintentarVotoPendiente = () => {
+  errorVotoPendiente.value = null
+  showConfirmarVotoModal.value = true
+}
+
+const descartarVotoPendiente = () => {
+  limpiarPendiente()
+  errorVotoPendiente.value = null
   showConfirmarVotoModal.value = false
-  // Redirigir a la encuesta
+}
+
+const cancelarVotoPendiente = () => {
+  descartarVotoPendiente()
   router.replace(`/encuestas/${route.params.id}`)
 }
 </script>
 
 <template>
-  <div class="encuesta-detalle-container">
-    <div class="container p-0">
-      <div v-if="loading" class="text-center p-0 py-5 ">
-        <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
-          <span class="visually-hidden">Cargando...</span>
-        </div>
-        <p class="mt-3 text-muted">Cargando encuesta...</p>
+  <div class="detalle">
+    <div class="container detalle-container">
+      <LoadingState v-if="loading" text="Cargando la encuesta…" />
+
+      <div v-else-if="error && !encuesta" class="alert alert-danger" role="alert">
+        <p class="mb-2">{{ error }}</p>
+        <button type="button" class="btn btn-outline-primary btn-sm me-2" @click="cargarDatos()">Reintentar</button>
+        <router-link to="/encuestas" class="btn btn-outline-secondary btn-sm">Ver encuestas</router-link>
       </div>
 
-      <div v-else-if="error" class="alert alert-danger" role="alert">
-        {{ error }}
-        <button class="btn btn-sm btn-outline-danger ms-3" @click="cargarDatos">
-          Reintentar
-        </button>
-      </div>
-
-      <div v-else-if="encuesta">
-        <div class="d-flex justify-content-between align-items-center mb-2 p-2">
-          <button class="btn btn-outline-secondary" @click="handleVolver">
-            ← Volver a encuestas
-          </button>
-          <button class="btn btn-outline-primary" @click="handleCompartir">
-            📤 Compartir
+      <template v-else-if="encuesta">
+        <div class="detalle-acciones">
+          <router-link to="/encuestas" class="btn btn-outline-secondary">
+            <ArrowLeft :size="18" aria-hidden="true" /> Volver a encuestas
+          </router-link>
+          <button type="button" class="btn btn-outline-primary" @click="handleCompartir">
+            <Share2 :size="18" aria-hidden="true" /> Compartir
           </button>
         </div>
 
-        <div class="encuesta-card">
-          <div class="card-header">
-            <h1 class="encuesta-titulo">{{ encuesta.titulo }}</h1>
-            <p class="encuesta-descripcion">{{ encuesta.descripcion }}</p>
-            <div class="encuesta-meta mb-2">
-              <span class="badge bg-info me-2">
-                📅 Cierre: {{ formatDate(encuesta.fecha_finalizacion) }}
-              </span>
-              <span 
-                class="badge" 
-                :class="isExpired(encuesta.fecha_finalizacion) ? 'bg-danger' : 'bg-success'"
-              >
-                {{ isExpired(encuesta.fecha_finalizacion) ? '🔒 Finalizada' : '✅ Activa' }}
-              </span>
+        <article class="detalle-card">
+          <header class="detalle-head">
+            <StatusBadge :expired="cerrada" />
+            <h1 class="detalle-titulo">{{ encuesta.titulo }}</h1>
+            <p v-if="encuesta.descripcion" class="detalle-descripcion">{{ encuesta.descripcion }}</p>
+            <p class="detalle-meta">
+              <CalendarClock :size="18" aria-hidden="true" />
+              <span>{{ textoCierre(encuesta.fecha_finalizacion) }}</span>
+              <span v-if="encuesta.fecha_creacion" class="detalle-meta-sec">· Creada el {{ formatDateShort(encuesta.fecha_creacion) }}</span>
+            </p>
+          </header>
+
+          <div class="detalle-body">
+            <div v-if="gracias" class="alert alert-success d-flex align-items-start gap-2" role="status">
+              <CircleCheck :size="20" class="flex-none mt-1" aria-hidden="true" />
+              <span><strong>¡Gracias por votar!</strong> Tu voto quedó registrado y ya se suma a los resultados.</span>
             </div>
-            <div class="encuesta-info bg-light text-dark rounded p-3 mt-2">
-              <div><strong>🗓️ Creación:</strong> {{ formatDate(encuesta.fecha_creacion) }}</div>
+
+            <div v-if="errorVotoPendiente" class="alert alert-danger" role="alert">
+              <div class="d-flex align-items-start gap-2">
+                <TriangleAlert :size="20" class="flex-none mt-1" aria-hidden="true" />
+                <span>{{ errorVotoPendiente.mensaje }}</span>
+              </div>
+              <div class="mt-2 d-flex flex-wrap gap-2">
+                <button v-if="errorVotoPendiente.reintentable" type="button" class="btn btn-primary btn-sm"
+                  :disabled="enviandoPendiente" @click="reintentarVotoPendiente">Reintentar</button>
+                <button v-if="errorVotoPendiente.reintentable" type="button" class="btn btn-outline-secondary btn-sm"
+                  @click="descartarVotoPendiente">Descartar mi elección</button>
+                <button v-else type="button" class="btn btn-outline-secondary btn-sm"
+                  @click="errorVotoPendiente = null">Entendido</button>
+              </div>
             </div>
+
+            <div v-if="error" class="alert alert-warning" role="alert">
+              No pudimos actualizar los resultados. <button type="button" class="btn btn-link p-0 align-baseline" @click="cargarDatos({ silencioso: true })">Reintentar</button>
+            </div>
+
+            <div v-if="puedeVotar && !gracias" class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span>{{ logueado ? 'Elegí tu opción y dejá tu voto.' : 'Para votar necesitás ingresar. Te llevamos y volvés a esta encuesta.' }}</span>
+              <button type="button" class="btn btn-primary" @click="handleVotar">Votar</button>
+            </div>
+            <p v-else-if="yaVoto && !gracias" class="alert alert-success mb-3" role="status">
+              Ya votaste en esta encuesta. Gracias por participar.
+            </p>
+            <p v-else-if="cerrada" class="alert alert-warning mb-3" role="status">
+              Esta encuesta ya cerró y no se puede votar. Podés ver los resultados finales.
+            </p>
+
+            <h2 class="detalle-resultados">Resultados</h2>
+
+            <GraficoResultados v-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
+              :opciones="encuesta.opciones" />
+            <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
+              text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
           </div>
-
-          <div class="card-body">
-
-
-            <div v-if="(!isExpired(encuesta.fecha_finalizacion) && (!encuesta.ya_voto || !isAuthenticated())) || puedeVotar" class="alert alert-info d-flex justify-content-between align-items-center">
-              <span>¿Ya votaste? Elegí tu opción y participá 🗳️</span>
-              <button class="btn btn-primary" @click="handleVotar">
-                Votar Ahora
-              </button>
-            </div>
-
-            <div v-else-if="!isExpired(encuesta.fecha_finalizacion) && encuesta.ya_voto && isAuthenticated()" class="alert alert-warning">
-              Ya has votado en esta encuesta 👍
-            </div>
-
-            <div v-else-if="isExpired(encuesta.fecha_finalizacion)" class="alert alert-danger">
-              La encuesta ha finalizado. Ya no se puede votar.
-            </div>
-
-            <h3 class="resultados-titulo">📊 Resultados</h3>
-            
-            <GraficoResultados 
-              v-if="encuesta && encuesta.opciones && encuesta.opciones.length > 0"
-              :resultados="encuesta.resultado_preliminar"
-              :opciones="encuesta.opciones"
-            />
-
-            <div v-else class="text-center text-muted py-4">
-              No hay votos todavía. ¡Sé el primero en votar!
-            </div>
-          </div>
-        </div>
-      </div>
+        </article>
+      </template>
     </div>
 
-    <CompartirModal
-      v-if="showCompartirModal && encuesta"
-      :encuesta="encuesta"
-      @close="showCompartirModal = false"
-    >
+    <CompartirModal v-if="showCompartirModal && encuesta" :encuesta="encuesta" @close="showCompartirModal = false">
       <template #grafico>
-        <GraficoResultados 
-          v-if="encuesta && encuesta.opciones && encuesta.opciones.length > 0"
-          :resultados="encuesta.resultado_preliminar"
-          :opciones="encuesta.opciones"
-        />
+        <GraficoResultados v-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
+          :opciones="encuesta.opciones" :exportable="false" />
       </template>
     </CompartirModal>
 
-    <VotarModal
-      v-if="showVotarModal && encuesta"
-      :encuesta="encuesta"
-      @close="showVotarModal = false"
-      @voto-exitoso="handleVotoExitoso"
-    />
+    <VotarModal v-if="showVotarModal && encuesta" :encuesta="encuesta" @close="showVotarModal = false"
+      @voto-exitoso="handleVotoExitoso" />
 
-    <ConfirmarVotoModal
-      v-if="showConfirmarVotoModal && opcionPendiente"
-      :opcion="opcionPendiente"
-      @confirm="confirmarVotoPendiente"
-      @cancel="cancelarVotoPendiente"
-    />
+    <ConfirmarVotoModal v-if="showConfirmarVotoModal && opcionPendiente" :opcion="opcionPendiente"
+      @confirm="confirmarVotoPendiente" @cancel="cancelarVotoPendiente" />
   </div>
 </template>
 
 <style scoped>
-.encuesta-detalle-container {
-  padding: 0rem 0 4rem;
-  min-height: 100vh;
-  background-color: #f8f9fa;
+.detalle { padding: 1.5rem 0 4rem; }
+.detalle-container { max-width: 820px; }
+.detalle-acciones {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem;
 }
-
-.encuesta-card {
-  background: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.detalle-acciones .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+.detalle-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
-
-.card-header {
-  background: linear-gradient(135deg, #74ACDF 0%, #0057B7 100%);
-  color: white;
-  padding: 2.5rem;
-}
-
-.encuesta-titulo {
-  font-size: 2.5rem;
-  font-weight: 700;
-  margin-bottom: 1rem;
-}
-
-.encuesta-descripcion {
-  font-size: 1.2rem;
-  margin-bottom: 1.5rem;
-  opacity: 0.95;
-}
-
-.encuesta-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-@media (max-width: 768px) {
-  .encuesta-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.3rem;
-  }
-  .encuesta-meta .badge {
-    width: 100%;
-    box-sizing: border-box;
-    text-align: left;
-    white-space: normal;
-    word-break: break-word;
-  }
-}
-
-.encuesta-meta .badge {
-  font-size: 0.9rem;
-  padding: 0.5rem 1rem;
-}
-
-.card-body {
-  padding: 2.5rem;
-}
-
-.resultados-titulo {
-  color: #0057B7;
-  font-weight: 700;
-  margin-bottom: 2rem;
-  font-size: 1.8rem;
-}
-
-@media (max-width: 768px) {
-  .encuesta-titulo {
-    font-size: 1.8rem;
-  }
-  
-  .card-header,
-  .card-body {
-    padding: 1.5rem;
-  }
+.detalle-head { padding: 1.5rem; border-bottom: 1px solid var(--c-border); background: var(--c-accent-soft); }
+.detalle-titulo { font-size: clamp(1.5rem, 4vw, 2.25rem); font-weight: 700; margin: 0.75rem 0 0.5rem; overflow-wrap: anywhere; color: var(--c-ink); }
+.detalle-descripcion { color: var(--c-ink); margin: 0 0 0.75rem; overflow-wrap: anywhere; white-space: pre-line; }
+.detalle-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; color: var(--c-ink-2); }
+.detalle-body { padding: 1.5rem; }
+.detalle-resultados { font-size: 1.375rem; font-weight: 700; margin: 1.5rem 0 1rem; }
+.flex-none { flex: none; }
+@media (min-width: 768px) {
+  .detalle-head, .detalle-body { padding: 2rem; }
 }
 </style>

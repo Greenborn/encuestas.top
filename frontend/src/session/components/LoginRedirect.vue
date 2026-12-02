@@ -1,9 +1,11 @@
 <template>
-  <div>
-    <h2>Redireccionando...</h2>
-    <p v-if="loading">Procesando autenticación...</p>
-    <p v-if="error">{{ error }}</p>
-    <p v-if="success">¡Bienvenido, {{ userName }}!</p>
+  <div class="redir">
+    <div class="container redir-wrap" role="status" aria-live="polite">
+      <h1>Ingresando</h1>
+      <p v-if="loading">Estamos confirmando tu cuenta. Un momento, por favor.</p>
+      <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+      <p v-if="success">Listo, ya ingresaste. Te llevamos de vuelta.</p>
+    </div>
   </div>
 </template>
 
@@ -16,7 +18,6 @@ import { useRoute, useRouter } from 'vue-router';
 const loading = ref(true);
 const error = ref('');
 const success = ref(false);
-const userName = ref('');
 
 const route = useRoute();
 const router = useRouter();
@@ -25,7 +26,7 @@ onMounted(async () => {
   const token = route.query.token;
   const uniqueId = route.query.unique_id;
   if (!token || !uniqueId) {
-    error.value = 'Faltan parámetros en la URL.';
+    error.value = 'Faltan datos en la dirección. Volvé a intentar el ingreso.';
     loading.value = false;
     return;
   }
@@ -48,7 +49,6 @@ onMounted(async () => {
         user: minimalUser
       });
       success.value = true;
-      userName.value = '';
       // Redirección priorizando encuestas_top_return_url
       let redirectUrl = localStorage.getItem('encuestas_top_return_url');
       if (!redirectUrl || !redirectUrl.startsWith('/')) {
@@ -61,12 +61,17 @@ onMounted(async () => {
         router.replace('/');
       }
     } else {
-      error.value = 'Error de autenticación. Contacte soporte técnico.';
+      error.value = 'No pudimos confirmar tu cuenta. Probá de nuevo más tarde.';
     }
   } catch (e) {
-    console.log(e)
-    error.value = 'No se pudo conectar con el servidor de autenticación.';
+    console.error(e)
+    error.value = 'No pudimos conectarnos con el servicio de ingreso. Probá de nuevo en un rato.';
   }
   loading.value = false;
 });
 </script>
+
+<style scoped>
+.redir { padding: 4rem 0; }
+.redir-wrap { max-width: 520px; text-align: center; }
+</style>

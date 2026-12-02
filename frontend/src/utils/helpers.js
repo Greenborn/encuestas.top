@@ -57,3 +57,73 @@ export function randomColor() {
   ]
   return colors[Math.floor(Math.random() * colors.length)]
 }
+
+/**
+ * Fecha corta, ej. "5 dic 2026"
+ */
+export function formatDateShort(dateString) {
+  if (!dateString) return ''
+  const date = new Date(dateString)
+  if (isNaN(date)) return ''
+  return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/**
+ * "1 voto" / "N votos"
+ */
+export function formatVotos(n) {
+  const v = Number(n) || 0
+  return `${v.toLocaleString('es-AR')} ${v === 1 ? 'voto' : 'votos'}`
+}
+
+/**
+ * Porcentaje con coma decimal y sin decimales innecesarios (máx. 1)
+ */
+export function formatPercent(n) {
+  const v = Math.round((Number(n) || 0) * 10) / 10
+  return `${v.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`
+}
+
+/**
+ * "Cierra el 5 dic 2026" / "Cerró el 5 dic 2026"
+ */
+export function textoCierre(fecha) {
+  if (!fecha) return ''
+  const f = formatDateShort(fecha)
+  if (!f) return ''
+  return `${isExpired(fecha) ? 'Cerró' : 'Cierra'} el ${f}`
+}
+
+/**
+ * Acepta resultados como string JSON u objeto; devuelve objeto ({} si es inválido)
+ */
+export function parseResultados(raw) {
+  if (!raw) return {}
+  if (typeof raw === 'string') {
+    try {
+      const p = JSON.parse(raw)
+      return p && typeof p === 'object' ? p : {}
+    } catch {
+      return {}
+    }
+  }
+  return typeof raw === 'object' ? raw : {}
+}
+
+/**
+ * Colores de opción, bien distinguibles entre sí
+ */
+export const OPTION_COLORS = [
+  '#1F4FA3', '#E07A1F', '#2E9E6B', '#C93C5B',
+  '#7A4FB8', '#74ACDF', '#B8932B', '#4A5568',
+  '#157F8C', '#D977B5'
+]
+
+/**
+ * Primer color de OPTION_COLORS que no está en `usados`
+ */
+export function nextColor(usados = []) {
+  const set = new Set(usados.map(c => String(c).toLowerCase()))
+  const libre = OPTION_COLORS.find(c => !set.has(c.toLowerCase()))
+  return libre || OPTION_COLORS[usados.length % OPTION_COLORS.length]
+}

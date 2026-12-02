@@ -1,61 +1,70 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { Chart, registerables } from 'chart.js'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { Chart, ArcElement, PieController, Tooltip, Legend } from 'chart.js'
+import { BarChart3, PieChart, Download } from 'lucide-vue-next'
+import ResultBar from '@/components/ui/ResultBar.vue'
+import { formatVotos, formatPercent, parseResultados } from '@/utils/helpers'
 
-Chart.register(...registerables)
+Chart.register(ArcElement, PieController, Tooltip, Legend)
 
 const props = defineProps({
-  resultados: {
-    type: Object,
-    required: true
-  },
-  opciones: {
-    type: Array,
-    required: true
-  }
+  resultados: { type: [Object, String], default: () => ({}) },
+  opciones: { type: Array, required: true },
+  exportable: { type: Boolean, default: true }
 })
 
 const chartCanvas = ref(null)
-const chartInstance = ref(null)
-const tipoGrafico = ref('pie') // 'pie' o 'bar'
+let chartInstance = null
+const vista = ref('barras') // 'barras' | 'torta'
 
-const datosGrafico = computed(() => {
-  const labels = []
-  const data = []
-  const backgroundColor = []
+const resultadosObj = computed(() => parseResultados(props.resultados))
 
-  props.opciones.forEach(opcion => {
-    const votos = props.resultados[opcion.id_opcion]?.votos || 0
-    labels.push(opcion.texto_opcion)
-    data.push(votos)
-    backgroundColor.push(opcion.color)
-  })
+const totalVotos = computed(() =>
+  props.opciones.reduce((s, o) => s + (Number(resultadosObj.value[o.id_opcion]?.votos) || 0), 0)
+)
 
-  return { labels, data, backgroundColor }
+const filas = computed(() => {
+  const total = totalVotos.value
+  return props.opciones
+    .map(o => {
+      const votos = Number(resultadosObj.value[o.id_opcion]?.votos) || 0
+      return {
+        id: o.id_opcion,
+        label: o.texto_opcion,
+        color: o.color,
+        votos,
+        porcentaje: total > 0 ? (votos / total) * 100 : 0
+      }
+    })
+    .sort((a, b) => b.votos - a.votos)
 })
 
-const totalVotos = computed(() => {
-  return datosGrafico.value.data.reduce((sum, votos) => sum + votos, 0)
-})
+const maxVotos = computed(() => (filas.value[0] ? filas.value[0].votos : 0))
+const filasTorta = computed(() => filas.value.filter(f => f.votos > 0))
+const sinVotos = computed(() => totalVotos.value === 0)
+const enTorta = computed(() => vista.value === 'torta' && !sinVotos.value)
 
-const crearGrafico = () => {
-  if (!chartCanvas.value) return
-
-  // Destruir gráfico anterior si existe
-  if (chartInstance.value) {
-    chartInstance.value.destroy()
+const destruirGrafico = () => {
+  if (chartInstance) {
+    chartInstance.destroy()
+    chartInstance = null
   }
+}
 
-  const ctx = chartCanvas.value.getContext('2d')
-
-  const config = {
-    type: tipoGrafico.value,
+const crearGrafico = async () => {
+  destruirGrafico()
+  if (!enTorta.value) return
+  await nextTick()
+  if (!chartCanvas.value) return
+  const datos = filasTorta.value
+  chartInstance = new Chart(chartCanvas.value.getContext('2d'), {
+    type: 'pie',
     data: {
-      labels: datosGrafico.value.labels,
+      labels: datos.map(f => f.label),
       datasets: [{
         label: 'Votos',
-        data: datosGrafico.value.data,
-        backgroundColor: datosGrafico.value.backgroundColor,
+        data: datos.map(f => f.votos),
+        backgroundColor: datos.map(f => f.color),
         borderColor: '#ffffff',
         borderWidth: 2
       }]
@@ -63,109 +72,131 @@ const crearGrafico = () => {
     options: {
       responsive: true,
       maintainAspectRatio: true,
+      animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined,
       plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            padding: 15,
-            font: {
-              size: 12,
-              weight: 'bold'
-            }
-          }
-        },
+        legend: { display: false },
         tooltip: {
           callbacks: {
-            label: function (context) {
-              const label = context.label || ''
-              const value = context.parsed.y || context.parsed || 0
-              const percentage = totalVotos.value > 0
-                ? ((value / totalVotos.value) * 100).toFixed(1)
-                : 0
-              return `${label}: ${value} votos (${percentage}%)`
+            label: ctx => {
+              const f = datos[ctx.dataIndex]
+              return `${f.label}: ${formatVotos(f.votos)} (${formatPercent(f.porcentaje)})`
             }
           }
         }
       }
     }
-  }
-
-  if (tipoGrafico.value === 'bar') {
-    config.options.scales = {
-      y: {
-        beginAtZero: true,
-        ticks: {
-          stepSize: 1
-        }
-      }
-    }
-  }
-
-  chartInstance.value = new Chart(ctx, config)
+  })
 }
 
-const cambiarTipoGrafico = (tipo) => {
-  tipoGrafico.value = tipo
-  crearGrafico()
-}
+watch([vista, filas], crearGrafico)
+onMounted(crearGrafico)
+onBeforeUnmount(destruirGrafico)
 
-const descargarGrafico = () => {
-  if (!chartCanvas.value) return
-
+const descargar = (canvas) => {
   const link = document.createElement('a')
-  link.download = 'grafico-resultados.png'
-  link.href = chartCanvas.value.toDataURL('image/png')
+  link.download = 'resultados-encuesta.png'
+  link.href = canvas.toDataURL('image/png')
   link.click()
 }
 
-onMounted(() => {
-  crearGrafico()
-})
+const conFondo = (src) => {
+  const out = document.createElement('canvas')
+  out.width = src.width
+  out.height = src.height
+  const ctx = out.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, out.width, out.height)
+  ctx.drawImage(src, 0, 0)
+  return out
+}
+
+const dibujarBarras = () => {
+  const css = getComputedStyle(document.documentElement)
+  const ink = css.getPropertyValue('--c-ink').trim() || '#14213D'
+  const ink2 = css.getPropertyValue('--c-ink-2').trim() || '#52607A'
+  const track = css.getPropertyValue('--c-border').trim() || '#E3E6EC'
+  const font = "'Figtree Variable', system-ui, sans-serif"
+  const W = 900, pad = 40, rowH = 72
+  const H = pad * 2 + 40 + filas.value.length * rowH
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, W, H)
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = ink2
+  ctx.font = `600 20px ${font}`
+  ctx.textAlign = 'left'
+  ctx.fillText(`Total: ${formatVotos(totalVotos.value)}`, pad, pad + 20)
+  filas.value.forEach((f, i) => {
+    const y = pad + 40 + i * rowH
+    ctx.fillStyle = f.color
+    ctx.beginPath()
+    ctx.arc(pad + 8, y + 14, 8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = ink
+    ctx.font = `600 22px ${font}`
+    ctx.textAlign = 'left'
+    let texto = f.label
+    const maxW = W - pad * 2 - 260
+    while (texto.length > 1 && ctx.measureText(texto).width > maxW) texto = texto.slice(0, -1)
+    if (texto !== f.label) texto = texto.trimEnd() + '…'
+    ctx.fillText(texto, pad + 28, y + 22)
+    ctx.fillStyle = ink2
+    ctx.font = `500 20px ${font}`
+    ctx.textAlign = 'right'
+    ctx.fillText(`${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22)
+    const bw = W - pad * 2
+    ctx.fillStyle = track
+    ctx.fillRect(pad, y + 36, bw, 14)
+    ctx.fillStyle = f.color
+    ctx.fillRect(pad, y + 36, bw * (f.porcentaje / 100), 14)
+  })
+  return c
+}
+
+const descargarGrafico = () => {
+  if (enTorta.value && chartCanvas.value) descargar(conFondo(chartCanvas.value))
+  else descargar(dibujarBarras())
+}
 </script>
 
 <template>
-  <div class="grafico-header">
-    <div class="total-votos">
-      <span class="total-label">Total de votos:</span>
-      <span class="total-numero">{{ typeof totalVotos === 'number' ? totalVotos : (totalVotos?.value ?? 0) }}</span>
-    </div>
+  <div class="grafico">
+    <div class="grafico-header">
+      <p class="grafico-total">
+        <span class="grafico-total-label">Total:</span>
+        <strong>{{ formatVotos(totalVotos) }}</strong>
+      </p>
 
-    <div class="grafico-controles">
-      <div class="btn-group" role="group">
-        <button type="button" class="btn btn-sm" :class="tipoGrafico === 'pie' ? 'btn-primary' : 'btn-outline-primary'"
-          @click="cambiarTipoGrafico('pie')">
-          🥧 Torta
-        </button>
-        <button type="button" class="btn btn-sm" :class="tipoGrafico === 'bar' ? 'btn-primary' : 'btn-outline-primary'"
-          @click="cambiarTipoGrafico('bar')">
-          📊 Barras
+      <div v-if="exportable && !sinVotos" class="grafico-controles">
+        <div class="btn-group" role="group" aria-label="Tipo de gráfico">
+          <button type="button" class="btn btn-sm" :class="vista === 'barras' ? 'btn-primary' : 'btn-outline-primary'"
+            :aria-pressed="vista === 'barras'" @click="vista = 'barras'">
+            <BarChart3 :size="18" aria-hidden="true" /> Barras
+          </button>
+          <button type="button" class="btn btn-sm" :class="vista === 'torta' ? 'btn-primary' : 'btn-outline-primary'"
+            :aria-pressed="vista === 'torta'" @click="vista = 'torta'">
+            <PieChart :size="18" aria-hidden="true" /> Torta
+          </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="descargarGrafico">
+          <Download :size="18" aria-hidden="true" /> Descargar imagen
         </button>
       </div>
-      <button type="button" class="btn btn-sm btn-success ms-2" @click="descargarGrafico">
-        💾 Descargar
-      </button>
     </div>
-  </div>
 
-  <div class="grafico-wrapper p-0">
-    <canvas ref="chartCanvas"></canvas>
-  </div>
+    <p v-if="sinVotos" class="grafico-vacio">Todavía no hay votos. Cuando alguien vote, los resultados aparecen acá.</p>
 
-  <div class="resultados-tabla">
-    <h4 class="tabla-titulo">Detalle de resultados</h4>
-    <div class="tabla-content">
-      <div v-for="opcion in opciones" :key="opcion.id_opcion" class="tabla-fila">
-        <div class="fila-info">
-          <div class="fila-color" :style="{ backgroundColor: opcion.color }"></div>
-          <span class="fila-nombre">{{ opcion.texto_opcion }}</span>
-        </div>
-        <div class="fila-stats">
-          <span class="fila-votos">{{ resultados[opcion.id_opcion]?.votos || 0 }} votos</span>
-          <span class="fila-porcentaje">
-            {{ totalVotos > 0 ? ((resultados[opcion.id_opcion]?.votos || 0) / totalVotos * 100).toFixed(1) : 0 }}%
-          </span>
-        </div>
-      </div>
+    <div v-if="enTorta" class="grafico-wrapper">
+      <canvas ref="chartCanvas" role="img"
+        :aria-label="'Gráfico de torta: ' + filasTorta.map(f => `${f.label} ${formatPercent(f.porcentaje)}`).join(', ')"></canvas>
+    </div>
+
+    <div class="grafico-lista">
+      <ResultBar v-for="f in filas" :key="f.id" :label="f.label" :color="f.color" :votes="f.votos"
+        :percent="f.porcentaje" :highlight="f.votos > 0 && f.votos === maxVotos" />
     </div>
   </div>
 </template>
@@ -175,152 +206,15 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 2rem;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
 }
-
-.total-votos {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.total-label {
-  font-size: 1.1rem;
-  color: #666;
-  font-weight: 600;
-}
-
-.total-numero {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0057B7;
-  background: linear-gradient(135deg, rgba(116, 172, 223, 0.2) 0%, rgba(0, 87, 183, 0.2) 100%);
-  padding: 0.25rem 1rem;
-  border-radius: 20px;
-}
-
-.grafico-controles {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, #0057B7 0%, #74ACDF 100%);
-  border: none;
-}
-
-.btn-outline-primary {
-  border-color: #74ACDF;
-  color: #0057B7;
-}
-
-.btn-outline-primary:hover {
-  background-color: #74ACDF;
-  border-color: #74ACDF;
-}
-
-.grafico-wrapper {
-  max-width: 600px;
-  margin: 0 auto 2rem;
-  padding: 1rem;
-}
-
-.resultados-tabla {
-  margin-top: 2rem;
-  border-top: 2px solid #e9ecef;
-  padding-top: 2rem;
-}
-
-.tabla-titulo {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: #0057B7;
-  margin-bottom: 1rem;
-}
-
-.tabla-content {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.tabla-fila {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  background-color: #f8f9fa;
-  border-radius: 10px;
-  transition: all 0.3s ease;
-}
-
-.tabla-fila:hover {
-  background-color: rgba(116, 172, 223, 0.1);
-  transform: translateX(5px);
-}
-
-.fila-info {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex: 1;
-}
-
-.fila-color {
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.fila-nombre {
-  font-weight: 600;
-  color: #333;
-}
-
-.fila-stats {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.fila-votos {
-  font-weight: 600;
-  color: #0057B7;
-}
-
-.fila-porcentaje {
-  font-weight: 700;
-  color: #74ACDF;
-  background: white;
-  padding: 0.25rem 0.75rem;
-  border-radius: 15px;
-  min-width: 60px;
-  text-align: center;
-}
-
-@media (max-width: 768px) {
-  .grafico-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .grafico-controles {
-    justify-content: center;
-  }
-
-  .tabla-fila {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
-  }
-
-  .fila-stats {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
+.grafico-total { margin: 0; color: var(--c-ink); }
+.grafico-total-label { color: var(--c-ink-2); margin-right: 0.25rem; }
+.grafico-controles { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.grafico-controles .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+.grafico-vacio { color: var(--c-ink-2); margin: 0 0 1rem; }
+.grafico-wrapper { max-width: 420px; margin: 0 auto 1.5rem; }
+.grafico-wrapper canvas { max-width: 100%; }
 </style>

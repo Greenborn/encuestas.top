@@ -1,33 +1,88 @@
 <script setup>
 import { RouterView } from 'vue-router'
 import NavBar from '@/components/layout/NavBar.vue'
+
+const year = new Date().getFullYear()
+
+// El href #contenido chocaría con el router por hash: se mueve el foco a mano
+const irAlContenido = () => {
+  const main = document.getElementById('contenido')
+  if (!main) return
+  main.focus()
+  main.scrollIntoView()
+}
 </script>
 
 <template>
-  <div id="app">
+  <div class="app-shell">
+    <a class="skip-link" href="#contenido" @click.prevent="irAlContenido">Saltar al contenido</a>
     <NavBar />
-    <main class="main-content">
+    <main id="contenido" class="main-content" tabindex="-1">
       <RouterView />
     </main>
-    <footer class="footer mt-5 py-3 bg-light">
-      <div class="container text-center">
-        <span class="text-muted">
-          © 2025 Encuestas.top - 
-          <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a> - 
-          <a href="https://greenborn.com.ar/condiciones-servicio.html" target="_blank" rel="noopener">Condiciones de Servicio</a>
-        </span>
+    <footer class="site-footer">
+      <div class="container site-footer-inner">
+        <p class="site-footer-brand">
+          <span class="site-footer-name">Encuesta<span class="site-footer-dot">.top</span></span>
+          <span class="site-footer-year">© {{ year }}</span>
+        </p>
+        <nav class="site-footer-links" aria-label="Información legal">
+          <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
+          <a href="https://greenborn.com.ar/condiciones-servicio.html" target="_blank" rel="noopener">Condiciones de servicio</a>
+        </nav>
+        <p class="site-footer-credit">
+          Un desarrollo de <a href="https://greenborn.com.ar" target="_blank" rel="noopener">Greenborn Software</a>
+        </p>
       </div>
     </footer>
   </div>
 </template>
 
 <style>
-.main-content {
-  min-height: calc(100vh - 150px);
-  padding-top: 80px;
-}
+.app-shell { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 100vh; }
+.main-content { flex: 1 0 auto; outline: none; }
 
-.footer {
-  border-top: 1px solid #dee2e6;
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 2000;
+  background: var(--c-primary);
+  color: #fff;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: 0.75rem; color: #fff; }
+
+.site-footer {
+  margin-top: 4rem;
+  padding: 2rem 0;
+  background: var(--c-surface);
+  border-top: 1px solid var(--c-border);
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+.site-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+.site-footer p { margin: 0; }
+.site-footer-brand { display: flex; align-items: baseline; gap: 0.75rem; }
+.site-footer-name { font-weight: 700; color: var(--c-ink); }
+.site-footer-dot { color: var(--c-primary); }
+.site-footer-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.site-footer-credit a { min-height: 0; }
+@media (max-width: 575.98px) {
+  .site-footer-inner { flex-direction: column; align-items: flex-start; }
 }
 </style>

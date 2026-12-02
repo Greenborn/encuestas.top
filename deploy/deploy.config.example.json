@@ -13,6 +13,16 @@
     "branch": "main"
   },
   "pm2": {
-    "processes": ["encuestas_top", "encuestas_top_social"]
+    "processes": [
+      "encuestas_top",
+      "encuestas_top_social"
+    ]
+  },
+  "database": {
+    "host": "localhost",
+    "port": 3306,
+    "name": "NOMBRE_BASE",
+    "user": "USUARIO_DB",
+    "password": ""
   }
 }
