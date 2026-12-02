@@ -5,7 +5,7 @@
 #   1. Autobump de versión (+0.0.1) en frontend, backend y social_links.
 #   2. Commit del bump y push a origin de la rama configurada.
 #   3. Conexión SSH al servidor y, ahí:
-#        - git fetch + reset a origin/<rama>
+#        - git fetch + reset a origin/<rama> (pisa los cambios locales del servidor)
 #        - npm install en backend, social_links y frontend
 #        - build del frontend (vite build)
 #        - pm2 restart de los procesos configurados
@@ -136,7 +136,9 @@ cd "$APP_DIR"
 
 echo "-> Sincronizando repositorio ($BRANCH)"
 git fetch origin "$BRANCH"
-git checkout -B "$BRANCH" "origin/$BRANCH"
+# -f: el servidor es solo destino, se pisan sus cambios locales (ej: package-lock.json
+# reescrito por npm install). Los archivos ignorados (.env) no están en el repo y se conservan.
+git checkout -f -B "$BRANCH" "origin/$BRANCH"
 git reset --hard "origin/$BRANCH"
 
 echo "-> Instalando dependencias de backend"
