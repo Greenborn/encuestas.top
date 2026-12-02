@@ -135,7 +135,7 @@ APP_DIR="$1"; BRANCH="$2"; shift 2
 cd "$APP_DIR"
 
 echo "-> Sincronizando repositorio ($BRANCH)"
-git fetch origin "$BRANCH"
+git fetch --force origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 # -f: el servidor es solo destino, se pisan sus cambios locales (ej: package-lock.json
 # reescrito por npm install). Los archivos ignorados (.env) no están en el repo y se conservan.
 git checkout -f -B "$BRANCH" "origin/$BRANCH"
