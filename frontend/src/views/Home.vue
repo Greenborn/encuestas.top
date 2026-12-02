@@ -120,7 +120,7 @@ const ejemplo = [
 <style scoped>
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
 
-.hero { padding: 3rem 0 3.5rem; background: var(--c-accent-soft); border-bottom: 1px solid var(--c-border); }
+.hero { padding: 3rem 0 3.5rem; background: linear-gradient(120deg, #FFE9A8 0%, #FFD3A3 50%, #FFB8A0 100%); border-bottom: 1px solid var(--c-border); }
 .hero-eyebrow { color: var(--c-primary); font-weight: 600; margin-bottom: 0.75rem; }
 .hero-title { font-size: clamp(2.5rem, 7vw, 4rem); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 1rem; }
 .hero-lead { font-size: 1.2rem; color: var(--c-ink-2); max-width: 34rem; margin-bottom: 1.75rem; }

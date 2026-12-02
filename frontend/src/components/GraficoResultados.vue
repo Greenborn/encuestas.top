@@ -112,7 +112,7 @@ const conFondo = (src) => {
 
 const dibujarBarras = () => {
   const css = getComputedStyle(document.documentElement)
-  const ink = css.getPropertyValue('--c-ink').trim() || '#14213D'
+  const ink = css.getPropertyValue('--c-ink').trim() || '#3B1E10'
   const ink2 = css.getPropertyValue('--c-ink-2').trim() || '#52607A'
   const track = css.getPropertyValue('--c-border').trim() || '#E3E6EC'
   const font = "'Figtree Variable', system-ui, sans-serif"

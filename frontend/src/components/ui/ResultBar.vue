@@ -18,7 +18,7 @@ import { formatVotos, formatPercent } from '../../utils/helpers'
 
 const props = defineProps({
   label: { type: String, required: true },
-  color: { type: String, default: '#1F4FA3' },
+  color: { type: String, default: '#C2410C' },
   votes: { type: Number, default: 0 },
   percent: { type: Number, default: 0 },
   highlight: { type: Boolean, default: false }
