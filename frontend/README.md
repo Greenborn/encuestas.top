@@ -36,7 +36,6 @@ cp .env.example .env
 ```env
 VITE_API_BASE_URL=http://localhost:3000/api
 VITE_URL_SSO_SERVICE=https://auth.greenborn.com.ar
-VITE_SSO_GOOGLE_URL=https://auth.greenborn.com.ar/auth/google
 VITE_CORREO_DENUNCIAS=luciano.n.vega@gmail.com   # opcional; correo del enlace "Denunciar esta encuesta"
 ```
 
@@ -48,7 +47,7 @@ Iniciar servidor de desarrollo:
 npm run dev
 ```
 
-La aplicación estará disponible en `http://localhost:5173`
+La aplicación estará disponible en `http://localhost:5177`
 
 ## 🏗️ Compilación
 
@@ -130,7 +129,7 @@ El diseño utiliza los colores de la bandera argentina:
 ## 🔐 Autenticación
 
 La autenticación se realiza mediante SSO de Google a través del servicio externo:
-- URL de autenticación: `https://auth.greenborn.com.ar/auth/google`
+- URL de autenticación: `<VITE_URL_SSO_SERVICE>/auth/google`
 - Se utiliza JWT para mantener la sesión
 - El `unique_id` se genera automáticamente y se almacena en localStorage
 

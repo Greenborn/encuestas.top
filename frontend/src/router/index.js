@@ -46,6 +46,12 @@ const routes = [
     meta: { title: 'Privacidad en encuestas sin cuenta' }
   },
   {
+    path: '/cookies',
+    name: 'Cookies',
+    component: () => import('@/views/Cookies.vue'),
+    meta: { title: 'Cookies y almacenamiento' }
+  },
+  {
     path: '/restringida',
     name: 'Restringida',
   component: () => import('@/session/components/RegistroRequerido.vue'),

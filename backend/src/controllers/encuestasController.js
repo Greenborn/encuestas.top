@@ -1,4 +1,5 @@
 const db = require('../database/connection');
+const porcentaje = require('../utils/porcentaje');
 const { body, validationResult } = require('express-validator');
 const Usuario = require('../models/Usuario');
 const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
@@ -22,6 +23,19 @@ function sinIdUsuario(obj) {
   if (!obj) return obj;
   const { id_usuario, ...resto } = obj;
   return resto;
+}
+
+// Filas guardadas antes pueden tener el porcentaje como texto. Conserva el tipo (texto u objeto).
+function conPorcentajeNumerico(guardado) {
+  if (!guardado) return guardado;
+  try {
+    const esTexto = typeof guardado === 'string';
+    const datos = esTexto ? JSON.parse(guardado) : guardado;
+    for (const r of Object.values(datos)) r.porcentaje = Number(r.porcentaje) || 0;
+    return esTexto ? JSON.stringify(datos) : datos;
+  } catch {
+    return guardado;
+  }
 }
 
 class EncuestasController {
@@ -81,7 +95,7 @@ class EncuestasController {
       const { titulo, descripcion, fecha_finalizacion, opciones } = req.body;
       const modo = req.modoEncuesta;
 
-      if (modo !== 'google' && !(Array.isArray(opciones) && opciones.length >= 2 && opciones.length <= 10)) {
+      if (!(Array.isArray(opciones) && opciones.length >= 2 && opciones.length <= 10)) {
         return res.status(400).json({
           success: false,
           message: 'Datos de entrada inválidos',
@@ -116,16 +130,12 @@ class EncuestasController {
           })));
         }
 
-        // Crear las opciones si se proporcionaron
-        if (opciones && opciones.length > 0) {
-          const opcionesData = opciones.map(opcion => ({
-            id_encuesta,
-            texto_opcion: opcion.texto_opcion,
-            color: opcion.color || '#007bff'
-          }));
-          
-          await trx('opcion_encuesta').insert(opcionesData);
-        }
+        // Crear las opciones
+        await trx('opcion_encuesta').insert(opciones.map(opcion => ({
+          id_encuesta,
+          texto_opcion: opcion.texto_opcion,
+          color: opcion.color || '#007bff'
+        })));
 
         await trx.commit();
 
@@ -172,19 +182,19 @@ class EncuestasController {
         .leftJoin('voto_encuesta', 'encuesta.id_encuesta', 'voto_encuesta.id_encuesta')
         .groupBy('encuesta.id_encuesta');
 
-      // Filtro de búsqueda
-      if (search) {
-        query = query.where(function() {
+      // Filtro de búsqueda (el mismo para el listado y para el total)
+      const filtrar = (consulta) => {
+        if (!search) return consulta;
+        return consulta.where(function() {
           this.where('encuesta.titulo', 'like', `%${search}%`)
               .orWhere('encuesta.descripcion', 'like', `%${search}%`);
         });
-      }
+      };
+      query = filtrar(query);
 
-      // Obtener total de registros
-      const totalQuery = query.clone();
-    const total = await totalQuery.count('* as count').first();
-    // Asegurar que total.count existe y es número
-    const totalCount = total && (typeof total.count === 'string' ? Number(total.count) : total.count) || 0;
+      // Total de encuestas: consulta aparte, sin join ni groupBy (contarían votos por encuesta)
+      const total = await filtrar(db('encuesta')).count('* as count').first();
+      const totalCount = Number(total.count) || 0;
 
       // De la más nueva a la más vieja (el id desempata fechas iguales)
       const encuestas = await query
@@ -224,6 +234,7 @@ class EncuestasController {
         const estado = EncuestasController.estadoVisitante(req, encuesta, hashes, (idUsr) => votadas.has(`${encuesta.id_encuesta}:${idUsr}`));
         return {
           ...sinIdUsuario(encuesta),
+          resultado_preliminar: conPorcentajeNumerico(encuesta.resultado_preliminar),
           ...estado,
           opciones: opcionesPorEncuesta.get(encuesta.id_encuesta) || []
         };
@@ -442,7 +453,7 @@ class EncuestasController {
       acc[opcion.id_opcion] = {
         texto: opcion.texto_opcion,
         votos: parseInt(opcion.votos),
-        porcentaje: totalVotos > 0 ? ((parseInt(opcion.votos) / totalVotos) * 100).toFixed(2) : 0
+        porcentaje: porcentaje(opcion.votos, totalVotos)
       };
       return acc;
     }, {});

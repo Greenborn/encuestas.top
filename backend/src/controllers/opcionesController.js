@@ -1,4 +1,6 @@
 const db = require('../database/connection');
+const porcentaje = require('../utils/porcentaje');
+const VotosController = require('./votosController');
 const { body, validationResult } = require('express-validator');
 const { autorizarEscritura } = require('../auth/propiedad');
 
@@ -65,6 +67,8 @@ class OpcionesController {
         color
       });
 
+      await VotosController.actualizarResultadoPreliminar(id);
+
       // Obtener la opción creada
       const nuevaOpcion = await db('opcion_encuesta')
         .where('id_opcion', id_opcion)
@@ -127,7 +131,7 @@ class OpcionesController {
       const opcionesConPorcentaje = opciones.map(opcion => ({
         ...opcion,
         votos: parseInt(opcion.votos),
-        porcentaje: totalVotos > 0 ? ((parseInt(opcion.votos) / totalVotos) * 100).toFixed(2) : 0
+        porcentaje: porcentaje(opcion.votos, totalVotos)
       }));
 
       res.json({
@@ -169,49 +173,38 @@ class OpcionesController {
 
       if (!autorizarEscritura(req, res, encuesta, 'Encuesta no encontrada o no tienes permisos para modificarla')) return;
 
-      // Verificar que la opción existe y pertenece a la encuesta
-      const opcion = await db('opcion_encuesta')
-        .where({
-          id_opcion: opcionId,
-          id_encuesta: id
-        })
-        .first();
+      // Comprobaciones y borrado de forma atómica: mismo bloqueo de la fila de la encuesta que al votar,
+      // así no puede entrar un voto entre la revisión y el borrado (que lo arrastraría por CASCADE).
+      const rechazo = await db.transaction(async (trx) => {
+        const bloqueada = await trx('encuesta').where('id_encuesta', id).forUpdate().first();
+        if (!bloqueada) return [404, 'POLL_NOT_FOUND_OR_UNAUTHORIZED', 'Encuesta no encontrada o no tienes permisos para modificarla'];
 
-      if (!opcion) {
-        return res.status(404).json({
-          success: false,
-          message: 'Opción no encontrada',
-          error: 'OPTION_NOT_FOUND'
-        });
+        // Verificar que la opción existe y pertenece a la encuesta
+        const opcion = await trx('opcion_encuesta').where({ id_opcion: opcionId, id_encuesta: id }).first();
+        if (!opcion) return [404, 'OPTION_NOT_FOUND', 'Opción no encontrada'];
+
+        // Verificar que quedarán al menos 2 opciones después de eliminar
+        const totalOpciones = await trx('opcion_encuesta').where('id_encuesta', id).count('* as count').first();
+        if (totalOpciones.count <= 2) return [400, 'MIN_OPTIONS_REQUIRED', 'Una encuesta debe tener al menos 2 opciones'];
+
+        // Verificar que la encuesta no haya finalizado
+        if (bloqueada.fecha_finalizacion && new Date(bloqueada.fecha_finalizacion) <= new Date()) {
+          return [400, 'POLL_FINISHED', 'No se pueden eliminar opciones de una encuesta finalizada'];
+        }
+
+        const voto = await trx('voto_encuesta').where('id_opcion', opcion.id_opcion).first();
+        if (voto) return [400, 'OPTION_HAS_VOTES', 'No se puede eliminar una opción que ya tiene votos'];
+
+        await trx('opcion_encuesta').where('id_opcion', opcion.id_opcion).del();
+        return null;
+      });
+
+      if (rechazo) {
+        const [status, error, message] = rechazo;
+        return res.status(status).json({ success: false, message, error });
       }
 
-      // Verificar que quedarán al menos 2 opciones después de eliminar
-      const totalOpciones = await db('opcion_encuesta')
-        .where('id_encuesta', id)
-        .count('* as count')
-        .first();
-
-      if (totalOpciones.count <= 2) {
-        return res.status(400).json({
-          success: false,
-          message: 'Una encuesta debe tener al menos 2 opciones',
-          error: 'MIN_OPTIONS_REQUIRED'
-        });
-      }
-
-      // Verificar que la encuesta no haya finalizado
-      if (encuesta.fecha_finalizacion && new Date(encuesta.fecha_finalizacion) <= new Date()) {
-        return res.status(400).json({
-          success: false,
-          message: 'No se pueden eliminar opciones de una encuesta finalizada',
-          error: 'POLL_FINISHED'
-        });
-      }
-
-      // Eliminar la opción (los votos se eliminan por CASCADE)
-      await db('opcion_encuesta')
-        .where('id_opcion', opcionId)
-        .del();
+      await VotosController.actualizarResultadoPreliminar(id);
 
       res.json({
         success: true,
@@ -292,6 +285,8 @@ class OpcionesController {
       await db('opcion_encuesta')
         .where('id_opcion', opcionId)
         .update(datosActualizacion);
+
+      await VotosController.actualizarResultadoPreliminar(id);
 
       // Obtener la opción actualizada con conteo de votos
       const opcionActualizada = await db('opcion_encuesta')

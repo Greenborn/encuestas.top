@@ -13,7 +13,7 @@ Datos: web `https://encuesta.top`, API `https://api.encuesta.top/api`, compartir
 
 ## Orden de pasos
 
-El problema: `deploy.sh` reinicia el backend con el código nuevo, y ese código necesita (a) `ANON_SECRET` en el `.env` y (b) las columnas `encuesta.modo` y `usuario.tipo` de la migración 009. Sin (a) no arranca; sin (b) fallan las consultas. Solución sin tocar `deploy.sh`: preparar el `.env` y migrar a mano antes del deploy, con el código nuevo ya en el servidor. Como la migración es aditiva (columnas con valor por defecto), el backend viejo que sigue corriendo no se rompe con ella.
+El problema: `deploy.sh` reinicia el backend con el código nuevo, y ese código necesita (a) `ANON_SECRET` en el `.env` y (b) las columnas `encuesta.modo` y `usuario.tipo` de la migración 009. Sin (a) no arranca; sin (b) fallan las consultas. `deploy.sh` migra antes de reiniciar, pero no edita el `.env`. Orden recomendado: preparar el `.env` y migrar a mano antes del deploy, con el código nuevo ya en el servidor. Como la migración es aditiva (columnas con valor por defecto), el backend viejo que sigue corriendo no se rompe con ella.
 
 0. **Commit y push a `main`** (desde tu máquina), sin desplegar. Si no, el paso 3 no encuentra el código nuevo.
 1. **Backup y comprobación** (desde tu máquina): `./deploy/backup-db.sh --dry-run`, y luego `./deploy/backup-db.sh`. Comprobá que el archivo existe, que `gzip -t archivo` no da error y que `zcat archivo | tail -n 3` muestra "Dump completed". Idealmente probá restaurarlo en una base temporal. Sin backup verificado, no seguir.
@@ -33,15 +33,15 @@ El problema: `deploy.sh` reinicia el backend con el código nuevo, y ese código
    - `CORS_ORIGIN` debe ser exactamente el origen del frontend, sin barra final, porque se usa con credenciales.
    - Los límites (`ANON_*`, `GENERAL_RATE_LIMIT_*`) tienen valores por defecto; ver `backend/.env.example`.
 3. **Subir el código sin reiniciar nada**: en el servidor, en el directorio de la app, `git fetch origin` y `git checkout -f -B main origin/main` (lo mismo que hace `deploy.sh`). Los procesos que ya corren siguen con el código viejo. Pero si el backend se reinicia solo antes del paso 4, arranca con el código nuevo y fallan las consultas: hacé los pasos 3 a 5 seguidos. Después: `cd backend && npm install --omit=dev` (instala `cookie-parser`) y `cd ../social_links && npm install --omit=dev`.
-   Alternativa: pedirle a `deploy.sh` que haga todo, pero entonces el reinicio ocurre antes de migrar y de tener el secreto (ver "Cambio propuesto" más abajo).
-4. **Migrar** (ya con el `.env` listo): `cd backend && NODE_ENV=production npm run migrate`. Debe aplicar `009_add_modo_encuesta_y_tipo_usuario`. Comprobar: `DESCRIBE encuesta;` muestra `modo` (default `google`) y `DESCRIBE usuario;` muestra `tipo` (default `sso`). Las encuestas existentes quedan en `google`.
-5. **Desplegar con `./deploy/deploy.sh`** (desde tu máquina, tras commitear y con la rama correcta). Reinicia backend y social_links con el `.env` y la base ya listos. Revisá `pm2 logs` en busca de errores de arranque.
+   Alternativa: omitir los pasos 3 y 4 y dejar que `deploy.sh` (paso 5) suba el código, migre y reinicie; el `.env` del paso 2 tiene que estar listo antes.
+4. **Migrar** (ya con el `.env` listo): `cd backend && NODE_ENV=production npm run migrate`. Debe aplicar las pendientes, entre ellas `009_add_modo_encuesta_y_tipo_usuario` y `010_add_encuesta_por_invitacion`. Comprobar: `DESCRIBE encuesta;` muestra `modo` (default `google`) y `DESCRIBE usuario;` muestra `tipo` (default `sso`). Las encuestas existentes quedan en `google`.
+5. **Desplegar con `./deploy/deploy.sh`** (desde tu máquina, tras commitear y con la rama correcta). Corre las migraciones (si ya se aplicaron en el paso 4, no hay pendientes) y reinicia backend y social_links. Revisá `pm2 logs` en busca de errores de arranque.
 6. **Comprobaciones con `ANON_ENABLED=false`** (ver abajo).
 7. **Encender**: cambiar a `ANON_ENABLED=true` en el `.env` y `pm2 restart <proceso del backend> --update-env`. Repetir las comprobaciones.
 
 ### Migraciones en `deploy.sh`
 
-Desde ahora `deploy.sh` muestra `migrate:status` y ejecuta `npm run migrate` antes de reiniciar. Si la migración falla, no reinicia (el código nuevo ya queda en disco). No hace backup: corré `backup-db.sh` antes de desplegar. Donde esta guía dice que no migra, vale esta nota.
+Desde ahora `deploy.sh` muestra `migrate:status` y ejecuta `npm run migrate` antes de reiniciar. Si la migración falla, no reinicia (el código nuevo ya queda en disco). No hace backup: corré `backup-db.sh` antes de desplegar.
 
 ## Comprobaciones tras publicar
 

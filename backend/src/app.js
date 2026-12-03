@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 require('dotenv').config();
+const { version } = require('../package.json');
 
 // Importar rutas
 const encuestasRoutes = require('./routes/encuestas');
@@ -35,7 +36,7 @@ app.use(helmet({
 
 // Configuración de CORS
 const corsOptions = {
-  origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+  origin: process.env.CORS_ORIGIN || 'http://localhost:5177',
   credentials: true,
   optionsSuccessStatus: 200,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -44,20 +45,6 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
-
-// Middleware para asegurar headers CORS en todas las respuestas
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || 'http://localhost:5177');
-  res.header('Access-Control-Allow-Credentials', 'true');
-  res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With,X-Anon-Token,X-Invitacion');
-  next();
-});
-
-// Responder correctamente a las solicitudes OPTIONS (preflight)
-app.options('*', (req, res) => {
-  res.sendStatus(200);
-});
 
 // Rate limiting general
 app.use(generalLimiter);
@@ -81,7 +68,7 @@ app.get('/health', (req, res) => {
     success: true,
     message: 'API de Encuestas funcionando correctamente',
     timestamp: new Date().toISOString(),
-    version: '1.0.0'
+    version
   });
 });
 

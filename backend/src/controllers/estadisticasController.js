@@ -1,4 +1,5 @@
 const db = require('../database/connection');
+const porcentaje = require('../utils/porcentaje');
 
 class EstadisticasController {
   // Obtener estadísticas generales del sistema
@@ -94,7 +95,7 @@ class EstadisticasController {
       const opcionesConPorcentaje = estadisticasOpciones.map(opcion => ({
         ...opcion,
         total_votos: parseInt(opcion.total_votos),
-        porcentaje: totalVotos > 0 ? ((parseInt(opcion.total_votos) / totalVotos) * 100).toFixed(2) : '0.00'
+        porcentaje: porcentaje(opcion.total_votos, totalVotos)
       }));
 
       // Estadísticas de votos por día
@@ -151,7 +152,7 @@ class EstadisticasController {
   // Obtener resumen de actividad del usuario
   static async obtenerResumenUsuario(req, res) {
     try {
-      const userId = req.user.unique_id;
+      const userId = String(req.user.id);
 
       // Total de encuestas creadas por el usuario
       const totalEncuestasCreadas = await db('encuesta')

@@ -1,4 +1,5 @@
 const db = require('../database/connection');
+const porcentaje = require('../utils/porcentaje');
 const { body, validationResult } = require('express-validator');
 const Usuario = require('../models/Usuario');
 const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
@@ -120,6 +121,9 @@ class VotosController {
         const bloqueada = await trx('encuesta').where('id_encuesta', id).forUpdate().first();
         if (!bloqueada) {
           resultado = 'POLL_NOT_FOUND';
+        } else if (!(await trx('opcion_encuesta').where({ id_opcion, id_encuesta: id }).first())) {
+          // La opción pudo borrarse entre la verificación previa y el bloqueo
+          resultado = 'OPTION_NOT_FOUND';
         } else {
           const previo = await trx('voto_encuesta')
             .where('id_encuesta', id)
@@ -154,6 +158,13 @@ class VotosController {
           success: false,
           message: 'Encuesta no encontrada',
           error: 'POLL_NOT_FOUND'
+        });
+      }
+      if (resultado === 'OPTION_NOT_FOUND') {
+        return res.status(404).json({
+          success: false,
+          message: 'Opción no encontrada',
+          error: 'OPTION_NOT_FOUND'
         });
       }
       if (resultado === 'ALREADY_VOTED') {
@@ -267,12 +278,11 @@ class VotosController {
       
       const opcionesConEstadisticas = opciones.map(opcion => {
         const votos = parseInt(opcion.votos);
-        const porcentaje = totalVotos > 0 ? ((votos / totalVotos) * 100).toFixed(2) : 0;
         
         return {
           ...opcion,
           votos,
-          porcentaje: parseFloat(porcentaje)
+          porcentaje: porcentaje(votos, totalVotos)
         };
       });
 
@@ -413,7 +423,7 @@ class VotosController {
         acc[opcion.id_opcion] = {
           texto: opcion.texto_opcion,
           votos,
-          porcentaje: totalVotos > 0 ? ((votos / totalVotos) * 100).toFixed(2) : 0
+          porcentaje: porcentaje(votos, totalVotos)
         };
         return acc;
       }, {});

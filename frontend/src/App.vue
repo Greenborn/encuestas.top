@@ -1,6 +1,7 @@
 <script setup>
 import { RouterView } from 'vue-router'
 import NavBar from '@/components/layout/NavBar.vue'
+import AvisoCookies from '@/components/AvisoCookies.vue'
 
 const year = new Date().getFullYear()
 
@@ -17,6 +18,7 @@ const irAlContenido = () => {
   <div class="app-shell">
     <a class="skip-link" href="#contenido" @click.prevent="irAlContenido">Saltar al contenido</a>
     <NavBar />
+    <AvisoCookies />
     <main id="contenido" class="main-content" tabindex="-1">
       <RouterView />
     </main>
@@ -28,6 +30,7 @@ const irAlContenido = () => {
         </p>
         <nav class="site-footer-links" aria-label="Información legal">
           <router-link to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
+          <router-link to="/cookies">Cookies</router-link>
           <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
           <a href="https://greenborn.com.ar/condiciones-servicio.html" target="_blank" rel="noopener">Condiciones de servicio</a>
         </nav>

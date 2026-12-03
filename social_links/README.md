@@ -20,9 +20,11 @@ Backend para servir encuestas con metatags sociales (OpenGraph, Twitter, SEO, et
 
 ## Configuración
 
-- Puerto de escucha
+- PORT: puerto de escucha (el ejemplo usa 3002 para no chocar con el backend, en 3000)
 - Host, usuario, contraseña y nombre de la base de datos MariaDB
 - SERVICE_BASE_URL: URL base pública del servicio (por ejemplo, https://social.encuesta.top). Se utiliza para construir las URLs absolutas en los metatags (og:url, twitter:url, etc.)
+
+- REDIRECT_BASE_URL: URL del frontend a la que se redirige (por defecto https://encuesta.top)
 
 ## Requisitos
 - Node.js >= 22

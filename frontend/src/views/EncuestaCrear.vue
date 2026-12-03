@@ -68,6 +68,8 @@ const pad = (n) => String(n).padStart(2, '0')
 const hoy = new Date()
 const aFecha = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const minDate = aFecha(hoy)
+// 23:59 del día elegido (yyyy-mm-dd) en la hora local del usuario
+const cierreLocal = (fecha) => new Date(`${fecha}T23:59:00`)
 // La encuesta cierra a las 23:59: el último día elegible es el que deja ese cierre dentro de los 90 días
 const limiteAnonima = new Date(hoy.getTime() + MAX_DIAS_ANONIMA * 86400000)
 const ultimoDia = new Date(limiteAnonima.getTime() - 86400000)
@@ -96,7 +98,7 @@ const restaurarBorrador = () => {
     const b = JSON.parse(raw)
     const f = b?.formData || {}
     formData.value = {
-      titulo: String(f.titulo || '').slice(0, 200),
+      titulo: String(f.titulo || '').slice(0, 255),
       descripcion: String(f.descripcion || '').slice(0, 1000),
       fecha_finalizacion: /^\d{4}-\d{2}-\d{2}$/.test(f.fecha_finalizacion) ? f.fecha_finalizacion : ''
     }
@@ -105,7 +107,7 @@ const restaurarBorrador = () => {
       b.opciones.slice(0, MAX_OPCIONES).forEach(o => {
         lista.push({
           uid: ++seq,
-          texto_opcion: String(o?.texto_opcion || '').slice(0, 200),
+          texto_opcion: String(o?.texto_opcion || '').slice(0, 255),
           color: isValidHexColor(o?.color) ? o.color : nextColor(lista.map(x => x.color))
         })
       })
@@ -143,13 +145,12 @@ const validarFormulario = () => {
   const falla = (id, msg) => { e[id] = msg; orden.push(id) }
 
   if (!formData.value.titulo.trim()) falla('titulo', 'Escribí un título para la encuesta.')
-  if (!formData.value.descripcion.trim()) falla('descripcion', 'Escribí una descripción.')
 
   if (!formData.value.fecha_finalizacion) {
     falla('fecha_finalizacion', 'Elegí la fecha de cierre.')
   } else {
     const f = formData.value.fecha_finalizacion
-    const fechaCierre = new Date(f.length === 10 ? `${f}T23:59:00` : f)
+    const fechaCierre = cierreLocal(f)
     if (isNaN(fechaCierre) || fechaCierre <= new Date()) {
       falla('fecha_finalizacion', 'La fecha de cierre tiene que ser futura.')
     } else if (sinCuenta.value && fechaCierre > new Date(Date.now() + MAX_DIAS_ANONIMA * 86400000)) {
@@ -188,15 +189,11 @@ const handleSubmit = async () => {
     loading.value = true
     error.value = null
 
-    let fechaFinalizacion = formData.value.fecha_finalizacion
-    if (fechaFinalizacion && fechaFinalizacion.length === 10) {
-      fechaFinalizacion = `${fechaFinalizacion}T23:59:00`
-    }
-
     const payload = {
       titulo: formData.value.titulo,
       descripcion: formData.value.descripcion,
-      fecha_finalizacion: fechaFinalizacion,
+      // Con zona (UTC), para que el servidor no la interprete en la suya
+      fecha_finalizacion: cierreLocal(formData.value.fecha_finalizacion).toISOString(),
       modo: modoEfectivo.value,
       ...(esInvitacion.value ? { cantidad_invitaciones: cantidadInvitaciones.value, requiere_google: requiereGoogle.value } : {}),
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
@@ -297,27 +294,22 @@ const handleCancelar = () => {
             :aria-invalid="errors.titulo ? 'true' : null"
             :aria-describedby="errors.titulo ? 'titulo-error' : null"
             placeholder="Ej: ¿Cuál es el mejor equipo de fútbol?"
-            maxlength="200"
+            maxlength="255"
             required
           >
           <div v-if="errors.titulo" id="titulo-error" class="invalid-feedback d-block">{{ errors.titulo }}</div>
         </div>
 
         <div class="mb-4">
-          <label for="descripcion" class="form-label">Descripción</label>
+          <label for="descripcion" class="form-label">Descripción (opcional)</label>
           <textarea
             id="descripcion"
             v-model="formData.descripcion"
             class="form-control"
-            :class="{ 'is-invalid': errors.descripcion }"
-            :aria-invalid="errors.descripcion ? 'true' : null"
-            :aria-describedby="errors.descripcion ? 'descripcion-error' : null"
             rows="4"
             placeholder="Contá de qué se trata la encuesta"
             maxlength="1000"
-            required
           ></textarea>
-          <div v-if="errors.descripcion" id="descripcion-error" class="invalid-feedback d-block">{{ errors.descripcion }}</div>
         </div>
 
         <div class="mb-4">
@@ -356,7 +348,7 @@ const handleCancelar = () => {
                     :aria-invalid="errors[`opcion_${opcion.uid}`] ? 'true' : null"
                     :aria-describedby="errors[`opcion_${opcion.uid}`] ? `opcion_${opcion.uid}-error` : null"
                     :placeholder="`Opción ${index + 1}`"
-                    maxlength="200"
+                    maxlength="255"
                   >
                 </div>
                 <div class="opcion-color">

@@ -2,7 +2,7 @@ require('dotenv').config();
 const app = require('./src/app');
 const { validarConfiguracion } = require('./src/auth/anonimo');
 
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3000;
 
 // Función para iniciar el servidor
 const startServer = async () => {

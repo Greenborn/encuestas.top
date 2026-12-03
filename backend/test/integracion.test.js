@@ -513,6 +513,100 @@ test('limites: no dependen del token ni de Authorization (clave solo por IP)', a
   }
 });
 
+test('listado: el total cuenta encuestas (no votos) y respeta la búsqueda', async () => {
+  const n = navegador(ctx.base);
+  const a = await crearAnonima(n, { titulo: 'paginar-qwz uno' });
+  await crearAnonima(n, { titulo: 'paginar-qwz dos' });
+  await crearAnonima(n, { titulo: 'otra', descripcion: 'paginar-qwz en descripcion' });
+  for (const nav of [n, navegador(ctx.base)]) {
+    if (!nav.local) await nav.identidad();
+    assert.equal((await nav.pedir('POST', `/api/encuestas/${a.id_encuesta}/votar`, { cuerpo: { id_opcion: a.opciones[0].id_opcion } })).status, 201);
+  }
+  const r = await n.pedir('GET', '/api/encuestas?limit=2&search=paginar-qwz');
+  assert.equal(r.json.data.pagination.total, 3);
+  assert.equal(r.json.data.pagination.pages, 2);
+  assert.equal(r.json.data.encuestas.length, 2);
+  const nada = await n.pedir('GET', '/api/encuestas?search=no-existe-qwz');
+  assert.equal(nada.json.data.pagination.total, 0);
+});
+
+test('resumen de usuario: cuenta las encuestas y votos de la cuenta con sesion', async () => {
+  const n = navegador(ctx.base);
+  const headers = conSesion('resumen-1');
+  const c = await n.pedir('POST', `/api/encuestas${Q}`, { cuerpo: cuerpoEncuesta({ modo: 'google' }), headers });
+  assert.equal(c.status, 201, JSON.stringify(c.json));
+  const v = await n.pedir('POST', `/api/encuestas/${c.json.data.id_encuesta}/votar${Q}`, { cuerpo: { id_opcion: c.json.data.opciones[0].id_opcion }, headers });
+  assert.equal(v.status, 201, JSON.stringify(v.json));
+  const r = await n.pedir('GET', `/api/estadisticas/usuario/resumen${Q}`, { headers });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.data.resumen, { encuestas_creadas: 1, votos_realizados: 1 });
+});
+
+test('opciones: no se borra una con votos; resultado_preliminar se recalcula con porcentaje numérico', async () => {
+  const n = navegador(ctx.base);
+  const enc = await crearAnonima(n, { opciones: [{ texto_opcion: 'A' }, { texto_opcion: 'B' }, { texto_opcion: 'C' }] });
+  const [a, b] = enc.opciones.map((o) => o.id_opcion);
+  const base = `/api/encuestas/${enc.id_encuesta}`;
+  assert.equal((await n.pedir('POST', `${base}/votar`, { cuerpo: { id_opcion: a } })).status, 201);
+  const guardado = async () => {
+    const { resultado_preliminar: r } = await ctx.db('encuesta').where({ id_encuesta: enc.id_encuesta }).first();
+    return typeof r === 'string' ? JSON.parse(r) : r;
+  };
+  let r = await n.pedir('DELETE', `${base}/opciones/${a}`);
+  assert.equal(r.status, 400); assert.equal(r.json.error, 'OPTION_HAS_VOTES');
+  assert.equal((await votos(enc.id_encuesta)).length, 1);
+  r = await n.pedir('DELETE', `${base}/opciones/${b}`);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.ok(!(b in await guardado()));
+  r = await n.pedir('POST', `${base}/opciones`, { cuerpo: { texto_opcion: 'D' } });
+  assert.equal(r.status, 201);
+  assert.equal((await guardado())[r.json.data.id_opcion].texto, 'D');
+  await n.pedir('PUT', `${base}/opciones/${a}`, { cuerpo: { texto_opcion: 'A2' } });
+  assert.equal((await guardado())[a].texto, 'A2');
+  assert.strictEqual((await guardado())[a].porcentaje, 100);
+  for (const ruta of [`${base}/opciones`, '/api/estadisticas' + `/encuesta/${enc.id_encuesta}/detalladas`]) {
+    const j = (await n.pedir('GET', ruta)).json.data;
+    const lista = j.opciones || j.estadisticas.opciones;
+    assert.ok(lista.every((o) => typeof o.porcentaje === 'number'), ruta);
+  }
+});
+
+test('opciones: voto y borrado simultaneos nunca pierden un voto', async () => {
+  for (let i = 0; i < 8; i++) {
+    const n = navegador(ctx.base);
+    const enc = await crearAnonima(n, { opciones: [{ texto_opcion: 'A' }, { texto_opcion: 'B' }, { texto_opcion: 'C' }] });
+    const op = enc.opciones[0].id_opcion;
+    const base = `/api/encuestas/${enc.id_encuesta}`;
+    const [v, d] = await Promise.all([
+      n.pedir('POST', `${base}/votar`, { cuerpo: { id_opcion: op } }),
+      n.pedir('DELETE', `${base}/opciones/${op}`)
+    ]);
+    if (v.status === 201) {
+      assert.equal(d.json.error, 'OPTION_HAS_VOTES');
+      assert.equal((await votos(enc.id_encuesta)).length, 1);
+    } else {
+      assert.equal(v.status, 404, JSON.stringify(v.json));
+      assert.equal(d.status, 200);
+    }
+  }
+});
+
+test('crear con cuenta exige entre 2 y 10 opciones; fecha y descripcion siguen opcionales', async () => {
+  const n = navegador(ctx.base);
+  const headers = conSesion('opciones-1');
+  const crear = (extra) => n.pedir('POST', `/api/encuestas${Q}`, { cuerpo: { titulo: 'Con cuenta', modo: 'google', ...extra }, headers });
+  const opc = (k) => Array.from({ length: k }, (_, i) => ({ texto_opcion: `o${i}` }));
+  for (const extra of [{}, { opciones: [] }, { opciones: opc(1) }, { opciones: opc(11) }]) {
+    assert.equal((await crear(extra)).status, 400, JSON.stringify(extra));
+  }
+  assert.equal((await crear({ opciones: opc(2) })).status, 201);
+});
+
+test('health informa la version de package.json', async () => {
+  const r = await fetch(ctx.base + '/health');
+  assert.equal((await r.json()).version, require('../package.json').version);
+});
+
 test('las pruebas no escribieron en public/graficos', () => {
   assert.equal(listarGraficos(), graficosAntes);
 });

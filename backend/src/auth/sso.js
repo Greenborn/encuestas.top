@@ -1,5 +1,5 @@
 const { createSsoAuth } = require('@greenborn/express-greenborn-sso-back');
-const db = require('../config/database');
+const db = require('../database/connection');
 const Usuario = require('../models/Usuario');
 
 // Ver PLAN_PAQUETES_PROPIOS.md, Fase A. Decisión del usuario: opción (b).
