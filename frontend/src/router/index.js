@@ -16,6 +16,12 @@ const routes = [
     meta: { title: 'Encuestas públicas' }
   },
   {
+    path: '/mis-encuestas',
+    name: 'MisEncuestas',
+    component: () => import('@/views/MisEncuestas.vue'),
+    meta: { title: 'Mis encuestas' }
+  },
+  {
     path: '/encuestas/nueva',
     name: 'EncuestaCrear',
     component: () => import('@/views/EncuestaCrear.vue'),
@@ -62,7 +68,9 @@ const routes = [
   {
     path: '/login',
     name: 'Login',
-    beforeEnter: () => {
+    beforeEnter: (to) => {
+      // Si el ingreso falló, se muestra el error en vez de reenviar solo a Google
+      if (to.query.error) return { path: '/registro-requerido', query: { error: to.query.error } };
       // Redirigir directamente al SSO de Google
       window.location.href = getSSOLoginUrl();
     }

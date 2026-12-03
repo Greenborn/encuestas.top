@@ -22,6 +22,7 @@ const emit = defineEmits(['close', 'voto-exitoso', 'refrescar'])
 
 const DEFINITIVOS = ['ALREADY_VOTED', 'POLL_FINISHED', 'POLL_NOT_FOUND', 'INVITATION_INVALID', 'ANON_DISABLED', 'ANON_STORAGE_BLOCKED']
 const esGoogle = computed(() => esModoGoogle(props.encuesta.modo))
+const pideIngreso = computed(() => esGoogle.value && !isAuthenticated())
 const porInvitacion = computed(() => esModoInvitacion(props.encuesta.modo))
 
 const opciones = ref([])
@@ -103,10 +104,13 @@ onMounted(cargarOpciones)
 </script>
 
 <template>
-  <BaseModal :title="`Votar: ${encuesta.titulo}`" :busy="loading" @close="emit('close')">
+  <BaseModal title="Votar" :busy="loading" @close="emit('close')">
+    <h3 class="vm-pregunta">{{ encuesta.titulo }}</h3>
     <p v-if="encuesta.descripcion" class="vm-descripcion">{{ encuesta.descripcion }}</p>
 
     <p v-if="!esGoogle && !porInvitacion" class="vm-aviso">{{ TEXTO_ANON_VOTAR }}</p>
+
+    <p v-if="pideIngreso" class="vm-aviso">Para votar necesitás ingresar con Google. Te llevamos y volvés a esta encuesta.</p>
 
     <LoadingState v-if="loadingOpciones" text="Cargando opciones" />
 
@@ -150,7 +154,7 @@ onMounted(cargarOpciones)
         :disabled="loading || !opcionSeleccionada || loadingOpciones || !!errorCarga || rechazoDefinitivo"
       >
         <span v-if="loading" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-        {{ loading ? 'Enviando voto' : 'Votar' }}
+        {{ loading ? 'Enviando voto' : pideIngreso ? 'Ingresar y votar' : 'Votar' }}
       </button>
     </template>
   </BaseModal>
@@ -164,6 +168,7 @@ onMounted(cargarOpciones)
 </template>
 
 <style scoped>
+.vm-pregunta { font-size: 1.1rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
 .vm-descripcion { color: var(--c-ink-2); margin-bottom: 1rem; overflow-wrap: anywhere; }
 .vm-aviso { color: var(--c-ink-2); font-size: 0.9375rem; margin-bottom: 1rem; }
 .vm-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }

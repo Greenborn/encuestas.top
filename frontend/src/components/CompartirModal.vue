@@ -23,6 +23,8 @@ const aviso = ref(null)
 const graficoRef = ref(null)
 let timer = null
 
+const porInvitacion = computed(() => props.encuesta.modo === 'invitacion')
+const invitaTexto = computed(() => porInvitacion.value ? 'Mirá los resultados de esta encuesta:' : '¡Votá en esta encuesta!')
 const urlEncuesta = computed(() => enlaceEncuesta(props.encuesta.id_encuesta))
 
 const handleCopiarEnlace = async () => {
@@ -40,12 +42,12 @@ const handleCopiarEnlace = async () => {
 const abrir = (url) => window.open(url, '_blank', 'noopener,noreferrer')
 
 const handleCompartirWhatsApp = () => {
-  const texto = encodeURIComponent(`¡Votá en esta encuesta! ${props.encuesta.titulo}\n\n${urlEncuesta.value}`)
+  const texto = encodeURIComponent(`${invitaTexto.value} ${props.encuesta.titulo}\n\n${urlEncuesta.value}`)
   abrir(`https://wa.me/?text=${texto}`)
 }
 
 const handleCompartirTwitter = () => {
-  const texto = encodeURIComponent(`¡Votá en esta encuesta! ${props.encuesta.titulo}`)
+  const texto = encodeURIComponent(`${invitaTexto.value} ${props.encuesta.titulo}`)
   const url = encodeURIComponent(urlEncuesta.value)
   abrir(`https://twitter.com/intent/tweet?text=${texto}&url=${url}`)
 }
@@ -85,6 +87,11 @@ onBeforeUnmount(() => clearTimeout(timer))
     </div>
 
     <div v-if="aviso" class="alert alert-warning" role="alert">{{ aviso }}</div>
+
+    <div v-if="porInvitacion" class="alert alert-info" role="note">
+      Este enlace solo permite ver la encuesta, no votar.
+      <router-link v-if="encuesta.es_propietario" :to="`/encuestas/${encuesta.id_encuesta}/invitaciones`">Para invitar a votar, usá los enlaces de invitación.</router-link>
+    </div>
 
     <section class="cm-seccion">
       <h3 class="cm-seccion-titulo">Compartir por enlace</h3>

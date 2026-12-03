@@ -183,7 +183,10 @@ class EncuestasController {
         .groupBy('encuesta.id_encuesta');
 
       // Filtro de búsqueda (el mismo para el listado y para el total)
+      // mias=1: solo las de la cuenta o de las identidades anónimas de quien consulta
+      const propios = [...(userId ? [String(userId)] : []), ...idsAnonimos(req)];
       const filtrar = (consulta) => {
+        if (req.query.mias === '1') consulta.whereIn('encuesta.id_usuario', propios);
         if (!search) return consulta;
         return consulta.where(function() {
           this.where('encuesta.titulo', 'like', `%${search}%`)

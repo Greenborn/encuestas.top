@@ -3,6 +3,9 @@
     <div class="container registro-wrap">
       <section class="registro-card card">
         <h1>Ingresá para participar</h1>
+        <p v-if="$route.query.error" class="alert alert-danger" role="alert">
+          No pudimos completar el ingreso. Probá de nuevo.
+        </p>
         <p class="registro-texto">
           Para esta función necesitás una cuenta. Ingresá con tu cuenta de Google y volvés a lo que estabas haciendo.
           Las encuestas sin cuenta se pueden crear y votar sin ingresar.
@@ -45,5 +48,5 @@ function irARegistro() {
 .registro-lista svg { color: var(--c-success); flex: none; }
 .registro-btn { width: 100%; }
 .registro-legal { font-size: 0.875rem; color: var(--c-ink-2); margin: 1.25rem 0 0; }
-@media (max-width: 575px) { .registro-card { padding: 1.25rem; } }
+@media (max-width: 575.98px) { .registro-card { padding: 1.25rem; } }
 </style>

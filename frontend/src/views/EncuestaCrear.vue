@@ -78,11 +78,11 @@ const maxDateTexto = ultimoDia.toLocaleDateString('es-AR', { day: 'numeric', mon
 const maxDate = computed(() => sinCuenta.value ? maxDateAnonima : null)
 
 // Borrador en sessionStorage para no perder lo escrito al ir a Google o si vence la sesión
-const guardarBorrador = () => {
+const guardarBorrador = (modoGuardado = modo.value) => {
   try {
     sessionStorage.setItem(KEY_BORRADOR, JSON.stringify({
       formData: formData.value,
-      modo: modo.value,
+      modo: modoGuardado,
       cantidad: cantidadInvitaciones.value,
       requiereGoogle: requiereGoogle.value,
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
@@ -122,18 +122,28 @@ const restaurarBorrador = () => {
 const recuperado = ref(false)
 
 const ingresarConGoogle = () => {
-  guardarBorrador()
+  // Se conserva el tipo que se ve elegido, salvo que se ingrese para recuperar la encuesta con Google
+  guardarBorrador(anonDeshabilitada.value || sesionVencida.value ? modo.value : modoEfectivo.value)
   localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva')
   window.location.href = getSSOLoginUrl()
 }
 
+// El "Ingresar" de la barra superior también sale de la página: se guarda lo escrito
+const guardarAntesDeIngresar = () => {
+  const hayTexto = formData.value.titulo || formData.value.descripcion || formData.value.fecha_finalizacion ||
+    opciones.value.some(o => o.texto_opcion)
+  if (hayTexto) guardarBorrador(modoEfectivo.value)
+}
+
 onMounted(() => {
+  window.addEventListener('app_encuestas_antes_login', guardarAntesDeIngresar)
   window.addEventListener('app_encuestas_login', actualizarSesion)
   window.addEventListener('app_encuestas_logout', actualizarSesion)
   window.addEventListener('storage', actualizarSesion)
   restaurarBorrador()
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('app_encuestas_antes_login', guardarAntesDeIngresar)
   window.removeEventListener('app_encuestas_login', actualizarSesion)
   window.removeEventListener('app_encuestas_logout', actualizarSesion)
   window.removeEventListener('storage', actualizarSesion)
@@ -144,7 +154,9 @@ const validarFormulario = () => {
   const orden = []
   const falla = (id, msg) => { e[id] = msg; orden.push(id) }
 
-  if (!formData.value.titulo.trim()) falla('titulo', 'Escribí un título para la encuesta.')
+  const largoTitulo = formData.value.titulo.trim().length
+  if (!largoTitulo) falla('titulo', 'Escribí un título para la encuesta.')
+  else if (largoTitulo < 3) falla('titulo', 'El título tiene que tener al menos 3 caracteres.')
 
   if (!formData.value.fecha_finalizacion) {
     falla('fecha_finalizacion', 'Elegí la fecha de cierre.')
@@ -190,7 +202,7 @@ const handleSubmit = async () => {
     error.value = null
 
     const payload = {
-      titulo: formData.value.titulo,
+      titulo: formData.value.titulo.trim(),
       descripcion: formData.value.descripcion,
       // Con zona (UTC), para que el servidor no la interprete en la suya
       fecha_finalizacion: cierreLocal(formData.value.fecha_finalizacion).toISOString(),
@@ -257,7 +269,7 @@ const handleCancelar = () => {
           </label>
           <label class="modo-opcion" :class="{ 'is-selected': modoEfectivo === 'anonima' }">
             <input :checked="modoEfectivo === 'anonima'" type="radio" name="modo" value="anonima" class="modo-radio" @change="modo = 'anonima'">
-            <span><strong>Sin cuenta</strong><span class="modo-texto">Cualquiera puede votar sin ingresar. Los resultados son orientativos y la encuesta dura hasta {{ MAX_DIAS_ANONIMA }} días. Vas a poder administrarla solo desde este navegador.</span></span>
+            <span><strong>Sin cuenta</strong><span class="modo-texto">Cualquiera puede votar sin ingresar. Los resultados son orientativos y la encuesta dura hasta {{ MAX_DIAS_ANONIMA }} días. {{ logueado ? 'Queda asociada a tu cuenta: para administrarla tenés que ingresar con ella.' : 'Vas a poder administrarla solo desde este navegador.' }}</span></span>
           </label>
           <label class="modo-opcion" :class="{ 'is-selected': modo === 'invitacion' }">
             <input v-model="modo" type="radio" name="modo" value="invitacion" class="modo-radio">
@@ -445,7 +457,7 @@ const handleCancelar = () => {
 .girar { animation: girar 1s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .girar { animation: none; } }
-@media (max-width: 575px) {
+@media (max-width: 575.98px) {
   .crear-form { padding: 1rem; }
   .crear-acciones { flex-direction: column-reverse; }
   .crear-acciones .btn { width: 100%; }

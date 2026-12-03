@@ -279,7 +279,7 @@ const cancelarVotoPendiente = () => {
             <p class="detalle-meta">
               <CalendarClock :size="18" aria-hidden="true" />
               <span>{{ textoCierre(encuesta.fecha_finalizacion) }}</span>
-              <span v-if="encuesta.fecha_creacion" class="detalle-meta-sec">· Creada el {{ formatDateShort(encuesta.fecha_creacion) }}</span>
+              <span v-if="encuesta.fecha_creacion" class="detalle-meta-sec">Creada el {{ formatDateShort(encuesta.fecha_creacion) }}</span>
             </p>
           </header>
 
@@ -335,8 +335,10 @@ const cancelarVotoPendiente = () => {
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
             <p class="detalle-denuncia">
               <a :href="mailtoDenuncia(encuesta.id_encuesta)">Denunciar esta encuesta</a>
-              <span> · </span>
-              <router-link v-if="!esGoogle && !porInvitacion" to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
+              <template v-if="!esGoogle && !porInvitacion">
+                <span> · </span>
+                <router-link to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
+              </template>
             </p>
           </div>
         </article>
@@ -395,6 +397,10 @@ const cancelarVotoPendiente = () => {
 .detalle-body { padding: 1.5rem; }
 .detalle-resultados { font-size: 1.375rem; font-weight: 700; margin: 1.5rem 0 1rem; }
 .flex-none { flex: none; }
+@media (max-width: 575.98px) {
+  .detalle-acciones, .detalle-acciones-der { flex-direction: column; }
+  .detalle-acciones .btn { justify-content: center; }
+}
 @media (min-width: 768px) {
   .detalle-head, .detalle-body { padding: 2rem; }
 }

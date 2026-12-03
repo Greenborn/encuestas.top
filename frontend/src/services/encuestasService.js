@@ -10,11 +10,12 @@ export default {
   /**
    * Obtener lista de encuestas públicas
    */
-  async getEncuestas({ page = 1, limit = 10, search } = {}) {
+  async getEncuestas({ page = 1, limit = 10, search, mias } = {}) {
     const params = {};
     if (page) params.page = page;
     if (limit) params.limit = limit;
     if (search) params.search = search;
+    if (mias) params.mias = 1;
     const response = await apiClient.get('/encuestas', { params });
     return response.data;
   },

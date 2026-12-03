@@ -76,6 +76,8 @@ h3 { font-size: 1.25rem; }
 h4 { font-size: 1.125rem; }
 p { margin-bottom: 1rem; }
 
+code { color: var(--c-ink); }
+
 a { color: var(--c-primary); text-decoration: none; }
 a:hover { color: var(--c-primary-hover); text-decoration: underline; }
 
@@ -238,7 +240,7 @@ a:hover { color: var(--c-primary-hover); text-decoration: underline; }
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;
 }
 
-@media (max-width: 576px) {
+@media (max-width: 575.98px) {
   h1 { font-size: 1.875rem; }
   h2 { font-size: 1.5rem; }
 }

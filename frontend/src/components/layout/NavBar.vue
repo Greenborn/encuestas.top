@@ -29,6 +29,7 @@ const handleLogout = () => {
 }
 
 const handleLogin = () => {
+  window.dispatchEvent(new Event('app_encuestas_antes_login'))
   localStorage.setItem('encuestas_top_return_url', router.currentRoute.value.fullPath)
   window.location.href = getSSOLoginUrl()
 }
@@ -83,6 +84,7 @@ onUnmounted(() => {
           <li>
             <a href="#/encuestas/nueva" class="nav-item-link" :class="{ active: $route.path === '/encuestas/nueva' }" @click.prevent="handleCreateEncuesta">Crear encuesta</a>
           </li>
+          <li><router-link to="/mis-encuestas" active-class="active" class="nav-item-link" @click="closeMenu">Mis encuestas</router-link></li>
         </ul>
         <div class="nav-session">
           <button v-if="!isAuth" type="button" class="btn btn-primary" @click="handleLogin">

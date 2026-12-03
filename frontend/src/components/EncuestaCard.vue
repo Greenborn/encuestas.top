@@ -43,9 +43,9 @@ const puedeVotar = computed(() => {
   if (encuestaExpirada.value) return false
   // Sin cuenta: manda lo que calcula el servidor (identidad anónima, encuesta habilitada)
   if (!esGoogle.value) return !props.encuesta.ya_voto && !!props.encuesta.puede_votar
-  // Con Google: sin sesión se ofrece votar si no venció
-  if (!isAuthenticated()) return true
-  return !!props.encuesta.puede_votar
+  // Con Google: misma regla que el detalle. Con la sesión vencida el servidor
+  // responde puede_votar=false sin que eso signifique que ya votó.
+  return !isAuthenticated() || !props.encuesta.ya_voto
 })
 </script>
 
@@ -103,7 +103,6 @@ const puedeVotar = computed(() => {
 .encuesta-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .encuesta-card-actions .btn { flex: 1 1 8rem; min-height: 44px; }
 .encuesta-card-voted { flex: 1 1 8rem; text-align: center; color: var(--c-ink-2); font-weight: 600; }
-.encuesta-card :deep(.result-bar-head) { flex-wrap: nowrap; }
-.encuesta-card :deep(.result-bar-text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.encuesta-card :deep(.result-bar-value) { flex: none; }
+.encuesta-card :deep(.result-bar-text) { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.encuesta-card :deep(.result-bar-value) { margin-left: auto; }
 </style>

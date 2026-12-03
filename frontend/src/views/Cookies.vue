@@ -87,8 +87,8 @@ const elementos = [
           <tbody>
             <tr v-for="e in elementos" :key="`${e.tipo}-${e.nombre}`">
               <th scope="row"><code>{{ e.nombre }}</code><span class="cook-tipo">{{ e.tipo }}</span></th>
-              <td>{{ e.finalidad }}</td>
-              <td>{{ e.duracion }}</td>
+              <td data-label="Finalidad">{{ e.finalidad }}</td>
+              <td data-label="Duración">{{ e.duracion }}</td>
             </tr>
           </tbody>
         </table>
@@ -131,4 +131,13 @@ const elementos = [
 .cook-tabla caption { caption-side: top; font-weight: 600; color: var(--c-ink); }
 .cook-tipo { display: block; font-weight: 400; color: var(--c-ink-2); font-size: 0.8125rem; }
 .cook-back { margin-top: 2rem; }
+/* En móvil cada fila se apila como ficha, sin desplazamiento horizontal */
+@media (max-width: 575.98px) {
+  .cook-tabla table { display: block; min-width: 0; }
+  .cook-tabla caption, .cook-tabla tbody, .cook-tabla tr, .cook-tabla th, .cook-tabla td { display: block; }
+  .cook-tabla thead { display: none; }
+  .cook-tabla tr { padding: 0.75rem 0; border-bottom: 1px solid var(--c-border); }
+  .cook-tabla th, .cook-tabla td { padding: 0.25rem 0; border: 0; background: transparent; overflow-wrap: anywhere; }
+  .cook-tabla td::before { content: attr(data-label); display: block; font-weight: 600; }
+}
 </style>

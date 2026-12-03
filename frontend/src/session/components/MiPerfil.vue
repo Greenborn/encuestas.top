@@ -57,5 +57,5 @@ async function cerrarSesion() {
 .perfil-card h2 { font-size: 1.25rem; }
 .perfil-estado { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
 .perfil-acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-@media (max-width: 575px) { .perfil-acciones .btn { width: 100%; } }
+@media (max-width: 575.98px) { .perfil-acciones .btn { width: 100%; } }
 </style>
