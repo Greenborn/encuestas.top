@@ -6,7 +6,7 @@ import BaseModal from '@/components/ui/BaseModal.vue'
 import WhatsappIcon from '@/assets/icons/whatsapp.svg'
 import TwitterIcon from '@/assets/icons/x.png'
 import FacebookIcon from '@/assets/icons/facebook.webp'
-import { copyToClipboard } from '@/utils/helpers'
+import { copyToClipboard, enlaceEncuesta } from '@/utils/helpers'
 
 const props = defineProps({
   encuesta: {
@@ -23,7 +23,7 @@ const aviso = ref(null)
 const graficoRef = ref(null)
 let timer = null
 
-const urlEncuesta = computed(() => `https://social.encuesta.top/encuesta/${props.encuesta.id_encuesta}`)
+const urlEncuesta = computed(() => enlaceEncuesta(props.encuesta.id_encuesta))
 
 const handleCopiarEnlace = async () => {
   aviso.value = null

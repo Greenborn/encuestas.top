@@ -27,9 +27,11 @@ export function jsString(value) {
     .replace(/\u2029/g, '\\u2029');
 }
 
+const DESCRIPCION_POR_DEFECTO = 'Votá en esta encuesta y mirá los resultados en Encuesta.top';
+
 export function renderEncuestaHtml(encuesta, url, redirectUrl) {
   const titulo = escapeHtml(encuesta.titulo);
-  const descripcion = escapeHtml(encuesta.descripcion);
+  const descripcion = escapeHtml(encuesta.descripcion?.trim() || DESCRIPCION_POR_DEFECTO);
   const urlE = escapeHtml(url);
   const redirE = escapeHtml(redirectUrl);
   return `<!DOCTYPE html>
@@ -44,8 +46,8 @@ export function renderEncuestaHtml(encuesta, url, redirectUrl) {
   <meta property="og:url" content="${urlE}" />
   <meta property="og:image" content="https://encuesta.top/icon-encuesta.png" />
   <meta property="og:site_name" content="Encuesta.top" />
-  <meta property="og:locale" content="es_ES" />
-  <meta name="twitter:card" content="summary_large_image" />
+  <meta property="og:locale" content="es_AR" />
+  <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="${titulo}" />
   <meta name="twitter:description" content="${descripcion}" />
   <meta name="twitter:image" content="https://encuesta.top/icon-encuesta.png" />
@@ -56,11 +58,14 @@ export function renderEncuestaHtml(encuesta, url, redirectUrl) {
   <meta itemprop="description" content="${descripcion}" />
   <meta itemprop="image" content="https://encuesta.top/icon-encuesta.png" />
   <meta name="robots" content="index, follow" />
-  <meta http-equiv="refresh" content="0; url=${redirE}" />
+  <meta name="referrer" content="no-referrer" />
+  <noscript><meta http-equiv="refresh" content="0; url=${redirE}" /></noscript>
 </head>
 <body>
   <script>
-    window.location.replace(${jsString(redirectUrl)});
+    // El código de invitación viaja tras el #: no llega al servidor ni a sus logs
+    var m = /^#invitacion=([0-9a-f]{32})$/.exec(window.location.hash);
+    window.location.replace(${jsString(redirectUrl)} + (m ? '?invitacion=' + m[1] : ''));
   </script>
   <noscript>
     Si no eres redirigido automáticamente, <a href="${redirE}">haz clic aquí</a>.
@@ -81,7 +86,8 @@ router.get('/:id_encuesta', async (req, res) => {
     }
     // Renderizar HTML con metatags y redirección SEO friendly
     const redirectUrl = `${process.env.REDIRECT_BASE_URL || 'https://encuesta.top'}/#/encuestas/${encuesta.id_encuesta}`;
-    res.send(renderEncuestaHtml(encuesta, `${BASE_URL}${req.originalUrl}`, redirectUrl));
+    // og:url sin parámetros que pueda agregar quien comparte
+    res.send(renderEncuestaHtml(encuesta, `${BASE_URL}/encuesta/${encuesta.id_encuesta}`, redirectUrl));
   } catch (err) {
     res.status(500).send('Error interno del servidor');
   }

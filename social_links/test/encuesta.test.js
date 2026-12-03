@@ -4,6 +4,7 @@
 import { test, mock, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import vm from 'node:vm';
 import express from 'express';
 
 const MALO = '<script>alert(1)</script>"\'&';
@@ -76,4 +77,19 @@ test('ruta: encuesta inexistente responde 404', async () => {
   encuestaDevuelta = undefined;
   const r = await fetch(`${base}/encuesta/12345`);
   assert.equal(r.status, 404);
+});
+
+test('ruta: el script traslada el codigo del # a la redireccion', async () => {
+  encuestaDevuelta = { id_encuesta: 7, titulo: 'T', descripcion: null };
+  const html = await (await fetch(`${base}/encuesta/7`)).text();
+  assert.ok(html.includes('og:description" content="Votá'));
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const destino = (hash) => {
+    let url;
+    vm.runInNewContext(script, { window: { location: { hash, replace: (u) => { url = u; } } } });
+    return url;
+  };
+  const codigo = 'a'.repeat(32);
+  assert.ok(destino(`#invitacion=${codigo}`).endsWith(`/#/encuestas/7?invitacion=${codigo}`));
+  for (const hash of ['', '#invitacion="><x']) assert.ok(destino(hash).endsWith('/#/encuestas/7'));
 });

@@ -135,8 +135,13 @@ export function esModoGoogle(modo) {
 
 export const esModoInvitacion = (modo) => modo === 'invitacion'
 
+const URL_SOCIAL = import.meta.env.VITE_SOCIAL_URL || 'https://social.encuesta.top'
+
+// Enlace para compartir: pasa por social_links, que sirve los metatags de la encuesta
+export const enlaceEncuesta = (idEncuesta) => `${URL_SOCIAL}/encuesta/${idEncuesta}`
+
 export const enlaceInvitacion = (idEncuesta, codigo) =>
-  `${window.location.origin}/#/encuestas/${idEncuesta}?invitacion=${codigo}`
+  `${enlaceEncuesta(idEncuesta)}#invitacion=${codigo}`
 
 export const TEXTO_ANON_VOTAR = 'Guardamos un identificador en tu navegador para contar un voto por navegador. No pedimos tu nombre ni tu correo.'
 export const TEXTO_ANON_RESULTADOS = 'Encuesta sin cuenta: los resultados son orientativos.'
