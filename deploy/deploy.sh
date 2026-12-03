@@ -8,6 +8,7 @@
 #        - git fetch + reset a origin/<rama> (pisa los cambios locales del servidor)
 #        - npm install en backend, social_links y frontend
 #        - build del frontend (vite build)
+#        - migraciones de la base (antes de reiniciar)
 #        - pm2 restart de los procesos configurados
 #
 # Uso:
@@ -149,6 +150,11 @@ echo "-> Instalando dependencias de social_links"
 
 echo "-> Instalando dependencias y compilando frontend"
 (cd frontend && npm install --no-audit --no-fund && npm run build)
+
+# Antes del reinicio: si una migración falla, set -e corta y no se reinicia nada.
+# Sin comillas simples: este script remoto está delimitado por ellas.
+echo "-> Migraciones de base de datos"
+(cd backend && NODE_ENV=production npx --no-install knex migrate:status && NODE_ENV=production npm run migrate)
 
 echo "-> Reiniciando procesos pm2: $*"
 for p in "$@"; do

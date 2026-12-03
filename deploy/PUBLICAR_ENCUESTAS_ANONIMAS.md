@@ -7,7 +7,7 @@ Datos: web `https://encuesta.top`, API `https://api.encuesta.top/api`, compartir
 ## Qué hacen (y no hacen) los scripts
 
 - `deploy.sh` no lee el `.env` del servidor: lo conserva, porque está ignorado por git y `git checkout -f` / `reset --hard` no toca archivos ignorados. Hace `npm install --omit=dev` en backend y social_links (alcanza para instalar `cookie-parser`, ya declarado en `backend/package.json` y `package-lock.json`), build del frontend y `pm2 restart <proceso> --update-env`.
-- `deploy.sh` no corre migraciones. Además exige que no haya cambios sin commit en archivos versionados, hace commit del bump de versión y push, antes de conectarse. Todo el trabajo actual está sin commit: commitearlo es decisión tuya.
+- `deploy.sh` corre las migraciones antes de reiniciar. Además exige que no haya cambios sin commit en archivos versionados, hace commit del bump de versión y push, antes de conectarse. Todo el trabajo actual está sin commit: commitearlo es decisión tuya.
 - `backup-db.sh` hace `mysqldump` por SSH, descarga el `.sql.gz` a `/media/debian/bk_01/encuestas_top_db/` y verifica la línea "Dump completed". Exige la unidad `/media/debian/bk_01` montada.
 - Al reiniciar, el backend ejecuta `validarConfiguracion()` y termina si `ANON_SECRET` falta o tiene menos de 32 caracteres. `dotenv` lee el `.env` del directorio desde donde corre el proceso (`backend/`).
 
@@ -39,14 +39,9 @@ El problema: `deploy.sh` reinicia el backend con el código nuevo, y ese código
 6. **Comprobaciones con `ANON_ENABLED=false`** (ver abajo).
 7. **Encender**: cambiar a `ANON_ENABLED=true` en el `.env` y `pm2 restart <proceso del backend> --update-env`. Repetir las comprobaciones.
 
-### Cambio propuesto a `deploy.sh` (NO aplicado)
+### Migraciones en `deploy.sh`
 
-Para no depender del orden manual, se podría agregar al script remoto, antes del `pm2 restart`:
-```bash
-echo "-> Migrando base de datos"
-(cd backend && NODE_ENV=production npm run migrate)
-```
-Y una comprobación previa de que `backend/.env` contiene `ANON_SECRET=` con valor. No es imprescindible si se sigue el orden de arriba. Ojo: ejecutaría migraciones futuras automáticamente en cada deploy.
+Desde ahora `deploy.sh` muestra `migrate:status` y ejecuta `npm run migrate` antes de reiniciar. Si la migración falla, no reinicia (el código nuevo ya queda en disco). No hace backup: corré `backup-db.sh` antes de desplegar. Donde esta guía dice que no migra, vale esta nota.
 
 ## Comprobaciones tras publicar
 
