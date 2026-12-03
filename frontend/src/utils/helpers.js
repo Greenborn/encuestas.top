@@ -1,19 +1,4 @@
 /**
- * Formatea una fecha a formato legible
- */
-export function formatDate(dateString) {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  return date.toLocaleDateString('es-AR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-/**
  * Valida si una fecha está vencida
  */
 export function isExpired(dateString) {
@@ -39,23 +24,6 @@ export async function copyToClipboard(text) {
  */
 export function isValidHexColor(color) {
   return /^#[0-9A-F]{6}$/i.test(color)
-}
-
-/**
- * Genera un color aleatorio
- */
-export function randomColor() {
-  const colors = [
-    '#74ACDF', // Azul celeste bandera
-    '#0057B7', // Azul oscuro bandera
-    '#FF6B6B', // Rojo coral
-    '#4ECDC4', // Verde azulado
-    '#FFE66D', // Amarillo
-    '#A8E6CF', // Verde menta
-    '#FF8B94', // Rosa salmón
-    '#C7CEEA', // Lila
-  ]
-  return colors[Math.floor(Math.random() * colors.length)]
 }
 
 /**
@@ -144,4 +112,5 @@ export const enlaceInvitacion = (idEncuesta, codigo) =>
   `${enlaceEncuesta(idEncuesta)}#invitacion=${codigo}`
 
 export const TEXTO_ANON_VOTAR = 'Guardamos un identificador en tu navegador para contar un voto por navegador. No pedimos tu nombre ni tu correo.'
+export const TEXTO_INVITACION_VOTAR = 'Tu voto queda asociado en el servidor al código de tu invitación. Quien creó la encuesta ve si el enlace se usó.'
 export const TEXTO_ANON_RESULTADOS = 'Encuesta sin cuenta: los resultados son orientativos.'

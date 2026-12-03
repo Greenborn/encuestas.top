@@ -8,6 +8,14 @@ const { cargarAnon } = require('../auth/anonimo');
 const { votingLimiter, createPollLimiter } = require('../middleware/rateLimiter');
 const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimiter } = require('../middleware/anonLimiters');
 
+// Solo enteros positivos: la base convertiría "1abc" en 1
+for (const nombre of ['id', 'opcionId']) {
+  router.param(nombre, (req, res, next, valor) => {
+    if (/^[1-9]\d{0,9}$/.test(valor)) return next();
+    return res.status(404).json({ success: false, message: 'No encontrado', error: 'NOT_FOUND' });
+  });
+}
+
 // Rutas de encuestas
 // Sesión diferida: con Authorization se valida igual que antes; sin él (o con 400/401) el
 // controlador decide según el modo. Las identidades anónimas se leen con cargarAnon.

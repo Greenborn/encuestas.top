@@ -10,11 +10,10 @@ Frontend de la miniaplicación de encuestas públicas desarrollado con Vue 3, Bo
 - ✅ Axios para consumo de API REST
 - ✅ Chart.js para visualización de resultados
 - ✅ Integración con SSO de Google
-- ✅ Diseño con colores de bandera argentina
 
 ## 📋 Requisitos
 
-- Node.js >= 18.x
+- Node.js >= 22
 - npm o yarn
 
 ## 🔧 Instalación
@@ -36,6 +35,7 @@ cp .env.example .env
 ```env
 VITE_API_BASE_URL=http://localhost:3000/api
 VITE_URL_SSO_SERVICE=https://auth.greenborn.com.ar
+VITE_SOCIAL_URL=https://social.encuesta.top   # en local: http://localhost:3002
 VITE_CORREO_DENUNCIAS=luciano.n.vega@gmail.com   # opcional; correo del enlace "Denunciar esta encuesta"
 ```
 
@@ -70,81 +70,44 @@ npm run preview
 ## 📁 Estructura del Proyecto
 
 ```
-frontend/
-├── public/              # Archivos estáticos
-├── src/
-│   ├── assets/         # Estilos y recursos
-│   │   └── styles/
-│   │       └── main.css
-│   ├── components/     # Componentes reutilizables
-│   │   ├── layout/
-│   │   │   └── NavBar.vue
-│   │   ├── EncuestaCard.vue
-│   │   ├── VotarModal.vue
-│   │   ├── GraficoResultados.vue
-│   │   └── CompartirModal.vue
-│   ├── config/         # Configuraciones
-│   │   └── axios.js
-│   ├── router/         # Configuración de rutas
-│   │   └── index.js
-│   ├── services/       # Servicios de API
-│   │   └── encuestasService.js
-│   ├── utils/          # Utilidades
-│   │   ├── session.js
-│   │   └── helpers.js
-│   ├── views/          # Vistas/Páginas
-│   │   ├── Home.vue
-│   │   ├── EncuestasLista.vue
-│   │   ├── EncuestaDetalle.vue
-│   │   ├── EncuestaCrear.vue
-│   │   └── Restringida.vue
-│   ├── App.vue         # Componente raíz
-│   └── main.js         # Punto de entrada
-├── .env.example        # Variables de entorno de ejemplo
-├── .gitignore
-├── index.html
-├── package.json
-├── vite.config.js
-└── README.md
+frontend/src/
+├── assets/       # Estilos, íconos
+├── components/   # Componentes (layout/ y ui/ incluidos)
+├── composables/  # useEncuestas, useDebounce
+├── config/       # axios.js
+├── router/
+├── services/     # Llamadas a la API
+├── session/      # SSO e identidad sin cuenta
+├── utils/        # helpers, errores, contacto, uuid
+└── views/
 ```
 
-## 🎨 Diseño
-
-El diseño utiliza los colores de la bandera argentina:
-- **Celeste**: #74ACDF
-- **Azul**: #0057B7
-- **Blanco**: #FFFFFF
+Los colores se definen como variables CSS en `assets/styles/main.css`.
 
 ## 🛣️ Rutas
 
-- `/` - Página de inicio (Landing)
-- `/encuestas` - Listado de encuestas públicas
-- `/encuestas/nueva` - Crear nueva encuesta (con Google o sin cuenta)
-- `/privacidad-encuestas` - Privacidad en encuestas sin cuenta
-- `/encuestas/:id` - Detalle de encuesta
-- `/encuestas/:id/resultados` - Resultados de encuesta
-- `/restringida` - Vista de área restringida
-- `/login` - Redirección a SSO de Google
+- `/` - Inicio
+- `/encuestas` - Encuestas públicas
+- `/mis-encuestas` - Encuestas propias (cuenta o navegador)
+- `/encuestas/nueva` - Crear encuesta
+- `/encuestas/:id` y `/encuestas/:id/resultados` - Detalle y resultados
+- `/encuestas/:id/invitaciones` - Enlaces de invitación (solo el dueño)
+- `/privacidad-encuestas`, `/cookies` - Información legal
+- `/mi-perfil`, `/registro-requerido`, `/login-redirect`, `/login`, `/restringida` - Sesión
 
 ## 🔐 Autenticación
 
-La autenticación se realiza mediante SSO de Google a través del servicio externo:
-- URL de autenticación: `<VITE_URL_SSO_SERVICE>/auth/google`
-- Se utiliza JWT para mantener la sesión
-- El `unique_id` se genera automáticamente y se almacena en localStorage
+SSO de Google mediante `@greenborn/vue-greenborn-sso-front`, configurado en `src/session/sso.js`:
+- URL de ingreso: `<VITE_URL_SSO_SERVICE>/auth/google`
+- La sesión usa un token Bearer
 
-## 💾 LocalStorage
+## 💾 Almacenamiento en el navegador
 
-El frontend utiliza las siguientes claves en localStorage:
-- `encuestas_top_unique_id` - ID único del usuario
-- `encuestas_top_jwt_token` - Token JWT de autenticación
-- `encuestas_top_user_data` - Datos del usuario autenticado
-- `encuestas_top_return_url` - URL de retorno después del login
-- `encuestas_top_anon` - token de identidad para encuestas sin cuenta (copia de la cookie del mismo nombre)
+El inventario de claves y cookies está en `src/views/Cookies.vue`; actualizarlo si cambia lo que se guarda.
 
 ## 🙈 Encuestas sin cuenta
 
-Cada encuesta tiene un modo (`google` o `anonima`, etiqueta "Con Google" / "Sin cuenta"). En las anónimas se crea y se vota sin ingresar, con un voto por navegador y resultados orientativos. `src/session/anonimo.js` guarda el token; `axios.js` lo envía en `X-Anon-Token` y lo pide de nuevo ante `ANON_REQUIRED`. Si el backend tiene `ANON_ENABLED=false`, la interfaz ofrece ingresar con Google. El detalle de cada encuesta incluye un enlace `mailto` de denuncia (correo en `src/utils/contacto.js`).
+Cada encuesta tiene un modo: `google`, `anonima` o `invitacion` ("Con Google", "Sin cuenta", "Por invitación"). En las de invitación, cada enlace permite un voto. En las anónimas se crea y se vota sin ingresar, con un voto por navegador y resultados orientativos. `src/session/anonimo.js` guarda el token; `axios.js` lo envía en `X-Anon-Token` y lo pide de nuevo ante `ANON_REQUIRED`. Si el backend tiene `ANON_ENABLED=false`, la interfaz ofrece ingresar con Google. El detalle de cada encuesta incluye un enlace `mailto` de denuncia (correo en `src/utils/contacto.js`).
 
 ## 📦 Dependencias Principales
 

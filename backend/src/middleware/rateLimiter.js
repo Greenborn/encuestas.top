@@ -34,7 +34,7 @@ const votingLimiter = rateLimit({
   // Usar IP + user ID para el rate limiting si está disponible
   keyGenerator: (req) => {
     const userId = req.user?.id || 'anonymous';
-    return `${req.ip}-${userId}`;
+    return `${claveIp(req.ip)}-${userId}`;
   }
 });
 
@@ -52,7 +52,7 @@ const createPollLimiter = rateLimit({
   // Las encuestas anónimas se limitan en anonLimiters.js (por IP)
   skip: (req) => req.modoEncuesta === 'anonima' || (req.modoEncuesta === 'invitacion' && !req.user),
   keyGenerator: (req) => {
-    const userId = req.user?.id || req.ip;
+    const userId = req.user?.id || claveIp(req.ip);
     return `create-poll-${userId}`;
   }
 });

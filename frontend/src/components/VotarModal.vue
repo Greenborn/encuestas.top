@@ -7,7 +7,7 @@ import LoadingState from '@/components/ui/LoadingState.vue'
 import ConfirmarVotoModal from './ConfirmarVotoModal.vue'
 import encuestasService from '@/services/encuestasService'
 import { isAuthenticated } from '@/session/sso'
-import { esModoGoogle, esModoInvitacion, TEXTO_ANON_VOTAR } from '@/utils/helpers'
+import { esModoGoogle, esModoInvitacion, TEXTO_ANON_VOTAR, TEXTO_INVITACION_VOTAR } from '@/utils/helpers'
 import { mensajeError, codigoError } from '@/utils/errores'
 
 const props = defineProps({
@@ -109,6 +109,7 @@ onMounted(cargarOpciones)
     <p v-if="encuesta.descripcion" class="vm-descripcion">{{ encuesta.descripcion }}</p>
 
     <p v-if="!esGoogle && !porInvitacion" class="vm-aviso">{{ TEXTO_ANON_VOTAR }}</p>
+    <p v-if="porInvitacion" class="vm-aviso">{{ TEXTO_INVITACION_VOTAR }}</p>
 
     <p v-if="pideIngreso" class="vm-aviso">Para votar necesitás ingresar con Google. Te llevamos y volvés a esta encuesta.</p>
 

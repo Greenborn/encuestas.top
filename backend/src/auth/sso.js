@@ -18,6 +18,22 @@ const sso = createSsoAuth({
   ssoIdLink: { findUser: (_id, ssoUser) => ssoUser },
 });
 
+// La propiedad se decide comparando este id: sin id, todas esas cuentas serían la misma ("undefined");
+// con prefijo anon_/inv_ se confundiría con una identidad sin cuenta.
+function idDeCuentaValido(id) {
+  const texto = typeof id === 'string' || Number.isInteger(id) ? String(id) : '';
+  return texto.length > 0 && texto.length <= 255 && !/^(anon_|inv_)/.test(texto);
+}
+
+function conIdValido(middleware, requerido) {
+  return (req, res, next) => middleware(req, res, (err) => {
+    if (err || !req.user || idDeCuentaValido(req.user.id)) return next(err);
+    req.user = undefined;
+    if (!requerido) return next();
+    return res.status(401).json({ success: false, message: 'Token inválido' });
+  });
+}
+
 // Envuelve un middleware del paquete para asegurar la fila en `usuario` (lógica de encuestas).
 function conSincronizacionUsuario(middleware, requerido) {
   return (req, res, next) => middleware(req, res, async (err) => {
@@ -34,7 +50,7 @@ function conSincronizacionUsuario(middleware, requerido) {
   });
 }
 
-const authSesionEstricta = conSincronizacionUsuario(sso.authMiddleware, true);
+const authSesionEstricta = conSincronizacionUsuario(conIdValido(sso.authMiddleware, true), true);
 
 // Códigos que, en rutas de sesión diferida, no impiden seguir como anónimo (falta o falla de sesión).
 // Cualquier otro (429 del SSO o del limitador, 403 de cuenta suspendida, 500) se devuelve tal cual.
@@ -115,8 +131,8 @@ module.exports = {
   authSesionDiferida,
   // Encuestas: verifica sesión + asegura fila en `usuario` (equivale a authSessionMiddleware).
   authSesion: authSesionEstricta,
-  authSesionOpcional: conSincronizacionUsuario(sso.authMiddlewareOptional, false),
+  authSesionOpcional: conSincronizacionUsuario(conIdValido(sso.authMiddlewareOptional, false), false),
   // Usuarios / estadísticas: solo verifican sesión, sin escribir en `usuario` (equivale a auth.js).
-  authVerificar: sso.authMiddleware,
-  authVerificarOpcional: sso.authMiddlewareOptional,
+  authVerificar: conIdValido(sso.authMiddleware, true),
+  authVerificarOpcional: conIdValido(sso.authMiddlewareOptional, false),
 };

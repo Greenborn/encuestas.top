@@ -1,5 +1,6 @@
 const db = require('../database/connection');
 const porcentaje = require('../utils/porcentaje');
+const paginacion = require('../utils/paginacion');
 const { body, validationResult } = require('express-validator');
 const Usuario = require('../models/Usuario');
 const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
@@ -169,8 +170,8 @@ class EncuestasController {
    */
   static async listarEncuestas(req, res) {
     try {
-      const { page = 1, limit = 10, search } = req.query;
-      const offset = (page - 1) * limit;
+      const { search } = req.query;
+      const { page, limit, offset } = paginacion(req.query);
       const userId = req.user?.id;
 
       let query = db('encuesta')
@@ -248,8 +249,8 @@ class EncuestasController {
         data: {
           encuestas: encuestasConEstado,
           pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
+            page,
+            limit,
             total: totalCount,
             pages: Math.ceil(totalCount / limit)
           }

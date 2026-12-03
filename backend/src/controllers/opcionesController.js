@@ -282,9 +282,26 @@ class OpcionesController {
       if (texto_opcion !== undefined) datosActualizacion.texto_opcion = texto_opcion;
       if (color !== undefined) datosActualizacion.color = color;
 
-      await db('opcion_encuesta')
-        .where('id_opcion', opcionId)
-        .update(datosActualizacion);
+      // Cambiar el texto alteraría el sentido de los votos ya emitidos. Mismo bloqueo que al votar,
+      // así no puede entrar un voto entre la revisión y el cambio. El color sí se puede cambiar.
+      const tieneVotos = await db.transaction(async (trx) => {
+        await trx('encuesta').where('id_encuesta', id).forUpdate().first();
+        const actual = await trx('opcion_encuesta').where('id_opcion', opcionId).first();
+        if (actual && texto_opcion !== undefined && texto_opcion !== actual.texto_opcion
+          && await trx('voto_encuesta').where('id_opcion', opcionId).first()) return true;
+        if (Object.keys(datosActualizacion).length) {
+          await trx('opcion_encuesta').where('id_opcion', opcionId).update(datosActualizacion);
+        }
+        return false;
+      });
+
+      if (tieneVotos) {
+        return res.status(400).json({
+          success: false,
+          message: 'No se puede cambiar el texto de una opción que ya tiene votos',
+          error: 'OPTION_HAS_VOTES'
+        });
+      }
 
       await VotosController.actualizarResultadoPreliminar(id);
 
@@ -324,6 +341,7 @@ class OpcionesController {
   static validarOpcion() {
     return [
       body('texto_opcion')
+        .isString().withMessage('El texto de la opción debe ser texto').bail()
         .notEmpty()
         .withMessage('El texto de la opción es requerido')
         .isLength({ min: 1, max: 255 })
@@ -331,6 +349,7 @@ class OpcionesController {
       
       body('color')
         .optional()
+        .isString().withMessage('El color debe ser texto').bail()
         .matches(/^#[0-9A-F]{6}$/i)
         .withMessage('El color debe ser un código hexadecimal válido')
     ];
@@ -343,6 +362,7 @@ class OpcionesController {
     return [
       body('texto_opcion')
         .optional()
+        .isString().withMessage('El texto de la opción debe ser texto').bail()
         .notEmpty()
         .withMessage('El texto de la opción no puede estar vacío')
         .isLength({ min: 1, max: 255 })
@@ -350,6 +370,7 @@ class OpcionesController {
       
       body('color')
         .optional()
+        .isString().withMessage('El color debe ser texto').bail()
         .matches(/^#[0-9A-F]{6}$/i)
         .withMessage('El color debe ser un código hexadecimal válido')
     ];

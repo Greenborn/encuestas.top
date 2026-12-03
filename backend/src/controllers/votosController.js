@@ -1,5 +1,6 @@
 const db = require('../database/connection');
 const porcentaje = require('../utils/porcentaje');
+const paginacion = require('../utils/paginacion');
 const { body, validationResult } = require('express-validator');
 const Usuario = require('../models/Usuario');
 const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
@@ -354,8 +355,7 @@ class VotosController {
   static async obtenerMisVotos(req, res) {
     try {
       const userId = req.user.id;
-      const { page = 1, limit = 10 } = req.query;
-      const offset = (page - 1) * limit;
+      const { page, limit, offset } = paginacion(req.query);
 
       // Obtener votos del usuario con información de encuestas
       const votos = await db('voto_encuesta')
@@ -384,8 +384,8 @@ class VotosController {
         data: {
           votos: votos.map(({ id_usuario, ...resto }) => resto),
           pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
+            page,
+            limit,
             total: totalVotos.count,
             pages: Math.ceil(totalVotos.count / limit)
           }
@@ -445,6 +445,7 @@ class VotosController {
   static validarVoto() {
     return [
       body('id_opcion')
+        .custom((v) => typeof v !== 'object').withMessage('El ID de la opción debe ser un número').bail()
         .notEmpty()
         .withMessage('El ID de la opción es requerido')
         .isInt({ min: 1 })

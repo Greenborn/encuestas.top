@@ -11,7 +11,7 @@ const POR_CODIGO = {
   POLL_FINISHED: 'Esta encuesta ya finalizó, no se puede votar.',
   POLL_NOT_FOUND: 'No encontramos esta encuesta.',
   OPTION_NOT_FOUND: 'Esa opción ya no está disponible. Elegí otra.',
-  OPTION_HAS_VOTES: 'Esa opción ya tiene votos, así que no se puede borrar.',
+  OPTION_HAS_VOTES: 'Esa opción ya tiene votos, así que no se puede borrar ni cambiar su texto.',
   POLL_NOT_FOUND_OR_UNAUTHORIZED: 'No encontramos la encuesta o no tenés permiso para administrarla desde este navegador.',
   ANON_IDENTITY_RATE_LIMIT: 'Se pidieron demasiadas identidades desde tu red en poco tiempo. Probá de nuevo más tarde.',
   ANON_CREATE_RATE_LIMIT: 'Se crearon demasiadas encuestas sin cuenta desde tu red en poco tiempo. Probá de nuevo más tarde o ingresá con Google.',

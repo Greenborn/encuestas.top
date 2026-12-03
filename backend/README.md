@@ -60,9 +60,6 @@ ANON_ENABLED=false      # "true" habilita crear y votar sin cuenta
 ```bash
 # Ejecutar migraciones
 npx knex migrate:latest
-
-# (Opcional) Ejecutar seeds
-npx knex seed:run
 ```
 
 4. **Iniciar servidor:**
@@ -90,7 +87,7 @@ Devuelve un token firmado (HMAC con `ANON_SECRET`) y fija la cookie `encuestas_t
 ### 📊 Encuestas
 ```
 POST   /api/encuestas              # Crear encuesta
-GET    /api/encuestas              # Listar encuestas
+GET    /api/encuestas              # Listar encuestas (?page, ?limit hasta 100, ?search, ?mias=1)
 GET    /api/encuestas/:id          # Obtener encuesta
 DELETE /api/encuestas/:id          # Eliminar encuesta
 GET    /api/encuestas/:id/invitaciones # Códigos de invitación (solo el dueño)
@@ -106,7 +103,7 @@ PUT    /api/encuestas/:id/opciones/:opcionId # Actualizar opción
 DELETE /api/encuestas/:id/opciones/:opcionId # Eliminar opción
 ```
 
-Las encuestas se crean con entre 2 y 10 opciones en todos los modos. Borrar una opción que ya tiene votos responde `400 OPTION_HAS_VOTES`.
+Las encuestas se crean con entre 2 y 10 opciones en todos los modos. Borrar una opción que ya tiene votos o cambiarle el texto responde `400 OPTION_HAS_VOTES` (el color sí se puede cambiar).
 
 ### 🗳️ Votación
 ```
@@ -161,7 +158,6 @@ backend/
 │   │   ├── invitacion.js
 │   │   ├── propiedad.js
 │   │   └── sso.js
-│   ├── config/              # database.js y knexfile.js
 │   ├── controllers/         # encuestas, opciones, votos, estadísticas
 │   ├── database/
 │   │   ├── migrations/      # Migraciones de BD
@@ -173,7 +169,9 @@ backend/
 │   │   └── Usuario.js
 │   ├── routes/              # encuestas, anonimo, usuarios, estadisticas
 │   ├── utils/
-│   │   └── graficos.js
+│   │   ├── graficos.js
+│   │   ├── paginacion.js
+│   │   └── porcentaje.js
 │   └── app.js               # Configuración Express
 ├── test/                    # Pruebas (node --test)
 ├── server.js                # Punto de entrada
@@ -239,7 +237,6 @@ npm start          # Iniciar en producción
 npm run dev        # Iniciar en desarrollo con nodemon
 npm run migrate    # Ejecutar migraciones
 npm run rollback   # Revertir última migración
-npm run seed       # Ejecutar seeds
 npm test           # Ejecutar pruebas
 ```
 

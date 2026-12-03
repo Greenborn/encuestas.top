@@ -561,8 +561,11 @@ test('opciones: no se borra una con votos; resultado_preliminar se recalcula con
   r = await n.pedir('POST', `${base}/opciones`, { cuerpo: { texto_opcion: 'D' } });
   assert.equal(r.status, 201);
   assert.equal((await guardado())[r.json.data.id_opcion].texto, 'D');
-  await n.pedir('PUT', `${base}/opciones/${a}`, { cuerpo: { texto_opcion: 'A2' } });
-  assert.equal((await guardado())[a].texto, 'A2');
+  r = await n.pedir('PUT', `${base}/opciones/${a}`, { cuerpo: { texto_opcion: 'A2' } });
+  assert.equal(r.status, 400); assert.equal(r.json.error, 'OPTION_HAS_VOTES');
+  assert.equal((await guardado())[a].texto, 'A');
+  r = await n.pedir('PUT', `${base}/opciones/${a}`, { cuerpo: { texto_opcion: 'A', color: '#000000' } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.strictEqual((await guardado())[a].porcentaje, 100);
   for (const ruta of [`${base}/opciones`, '/api/estadisticas' + `/encuesta/${enc.id_encuesta}/detalladas`]) {
     const j = (await n.pedir('GET', ruta)).json.data;

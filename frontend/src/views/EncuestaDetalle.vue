@@ -335,9 +335,9 @@ const cancelarVotoPendiente = () => {
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
             <p class="detalle-denuncia">
               <a :href="mailtoDenuncia(encuesta.id_encuesta)">Denunciar esta encuesta</a>
-              <template v-if="!esGoogle && !porInvitacion">
+              <template v-if="!esGoogle">
                 <span> · </span>
-                <router-link to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
+                <router-link to="/privacidad-encuestas">{{ porInvitacion ? 'Privacidad en encuestas por invitación' : 'Privacidad en encuestas sin cuenta' }}</router-link>
               </template>
             </p>
           </div>
