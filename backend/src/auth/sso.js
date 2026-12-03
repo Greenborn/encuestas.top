@@ -34,10 +34,87 @@ function conSincronizacionUsuario(middleware, requerido) {
   });
 }
 
+const authSesionEstricta = conSincronizacionUsuario(sso.authMiddleware, true);
+
+// Códigos que, en rutas de sesión diferida, no impiden seguir como anónimo (falta o falla de sesión).
+// Cualquier otro (429 del SSO o del limitador, 403 de cuenta suspendida, 500) se devuelve tal cual.
+const FALLOS_DIFERIBLES = [400, 401];
+
+/**
+ * Sesión diferida para rutas que admiten identidad anónima (crear, votar, borrar, editar opciones).
+ * - Sin cabecera Authorization: sigue sin usuario (req.authFallo = null).
+ * - Con Authorization: ejecuta el mismo authSesion estricto de antes y NO responde por su cuenta si
+ *   falla con 400/401: deja req.authFallo = { status, body } para que el controlador decida.
+ *   Los demás errores (429, 403, 500) se responden aquí con el mismo cuerpo que el original.
+ * Una falla diferida no cuenta ni reinicia el limitador de intentos de token mientras la petición siga
+ * como anónima (igual que las rutas opcionales); si luego se rechaza por la sesión (responderFalloSesion)
+ * se contabiliza como antes. Las respondidas aquí también se contabilizan como antes.
+ */
+function authSesionDiferida(req, res, next) {
+  req.authFallo = null;
+  if (!req.headers.authorization) return next();
+
+  const oyentesFinish = [];
+  const cap = {
+    statusCode: 200,
+    captura: null,
+    status(code) { cap.statusCode = code; return cap; },
+    json(body) { cap.captura = { status: cap.statusCode, body }; cap._fin(); return cap; },
+    send(body) { cap.captura = { status: cap.statusCode, body }; cap._fin(); return cap; },
+    sendStatus(code) { cap.statusCode = code; cap.captura = { status: code, body: null }; cap._fin(); return cap; },
+    end() { cap.captura = { status: cap.statusCode, body: null }; cap._fin(); return cap; },
+    setHeader(...a) { return res.setHeader(...a); },
+    getHeader(...a) { return res.getHeader(...a); },
+    set(...a) { res.set(...a); return cap; },
+    on(ev, fn) {
+      if (ev === 'finish') oyentesFinish.push(fn); else res.on(ev, fn);
+      return cap;
+    },
+    once(ev, fn) { return cap.on(ev, fn); }
+  };
+
+  let terminado = false;
+  let descartado = false;
+  cap._fin = () => {
+    if (terminado) return;
+    terminado = true;
+    const c = cap.captura;
+    if (FALLOS_DIFERIBLES.includes(c.status)) {
+      descartado = true;
+      // Si el controlador termina rechazando por la sesión, el 401 debe contar para el limitador
+      // de intentos de token (como cuando authSesion respondía directamente).
+      const contar = c.status === 401 && !cap.ssoValidSession;
+      req.authFallo = { status: c.status, body: c.body };
+      Object.defineProperty(req.authFallo, 'registrar', {
+        enumerable: false,
+        value: () => { if (contar && sso.rateLimiter) sso.rateLimiter.recordFailure('token', req); }
+      });
+      return next();
+    }
+    // Se responde igual que el original; el limitador del paquete ve el estado real al terminar.
+    res.status(c.status);
+    if (c.body === null) return res.end();
+    return typeof c.body === 'string' ? res.send(c.body) : res.json(c.body);
+  };
+
+  res.on('finish', () => {
+    if (descartado) return;
+    cap.statusCode = res.statusCode;
+    for (const fn of oyentesFinish) fn();
+  });
+
+  authSesionEstricta(req, cap, (err) => {
+    if (terminado) return;
+    terminado = true;
+    return next(err);
+  });
+}
+
 module.exports = {
   sso,
+  authSesionDiferida,
   // Encuestas: verifica sesión + asegura fila en `usuario` (equivale a authSessionMiddleware).
-  authSesion: conSincronizacionUsuario(sso.authMiddleware, true),
+  authSesion: authSesionEstricta,
   authSesionOpcional: conSincronizacionUsuario(sso.authMiddlewareOptional, false),
   // Usuarios / estadísticas: solo verifican sesión, sin escribir en `usuario` (equivale a auth.js).
   authVerificar: sso.authMiddleware,

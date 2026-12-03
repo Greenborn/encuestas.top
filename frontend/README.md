@@ -37,6 +37,7 @@ cp .env.example .env
 VITE_API_BASE_URL=http://localhost:3000/api
 VITE_URL_SSO_SERVICE=https://auth.greenborn.com.ar
 VITE_SSO_GOOGLE_URL=https://auth.greenborn.com.ar/auth/google
+VITE_CORREO_DENUNCIAS=luciano.n.vega@gmail.com   # opcional; correo del enlace "Denunciar esta encuesta"
 ```
 
 ## 🏃 Desarrollo
@@ -119,7 +120,8 @@ El diseño utiliza los colores de la bandera argentina:
 
 - `/` - Página de inicio (Landing)
 - `/encuestas` - Listado de encuestas públicas
-- `/encuestas/nueva` - Crear nueva encuesta (requiere autenticación)
+- `/encuestas/nueva` - Crear nueva encuesta (con Google o sin cuenta)
+- `/privacidad-encuestas` - Privacidad en encuestas sin cuenta
 - `/encuestas/:id` - Detalle de encuesta
 - `/encuestas/:id/resultados` - Resultados de encuesta
 - `/restringida` - Vista de área restringida
@@ -139,6 +141,11 @@ El frontend utiliza las siguientes claves en localStorage:
 - `encuestas_top_jwt_token` - Token JWT de autenticación
 - `encuestas_top_user_data` - Datos del usuario autenticado
 - `encuestas_top_return_url` - URL de retorno después del login
+- `encuestas_top_anon` - token de identidad para encuestas sin cuenta (copia de la cookie del mismo nombre)
+
+## 🙈 Encuestas sin cuenta
+
+Cada encuesta tiene un modo (`google` o `anonima`, etiqueta "Con Google" / "Sin cuenta"). En las anónimas se crea y se vota sin ingresar, con un voto por navegador y resultados orientativos. `src/session/anonimo.js` guarda el token; `axios.js` lo envía en `X-Anon-Token` y lo pide de nuevo ante `ANON_REQUIRED`. Si el backend tiene `ANON_ENABLED=false`, la interfaz ofrece ingresar con Google. El detalle de cada encuesta incluye un enlace `mailto` de denuncia (correo en `src/utils/contacto.js`).
 
 ## 📦 Dependencias Principales
 

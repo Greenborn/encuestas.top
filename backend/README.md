@@ -56,6 +56,10 @@ JWT_SECRET=tu_jwt_secret_muy_seguro
 
 # Logs
 LOG_LEVEL=info
+
+# Encuestas sin cuenta (ver backend/.env.example para todos los límites)
+ANON_SECRET=            # obligatorio, mínimo 32 caracteres; sin él el servidor no arranca
+ANON_ENABLED=false      # "true" habilita crear y votar sin cuenta
 ```
 
 3. **Configurar base de datos:**
@@ -82,6 +86,12 @@ npm start
 ```
 GET /health
 ```
+
+### 🙈 Identidad sin cuenta
+```
+GET /api/anonimo/sesion            # Crea o recupera la identidad anónima (Cache-Control: no-store)
+```
+Devuelve un token firmado (HMAC con `ANON_SECRET`) y fija la cookie `encuestas_top_anon` (HttpOnly, SameSite=Lax, Secure con `NODE_ENV=production`, 1 año). Crear, votar y borrar encuestas sin cuenta exigen la cabecera `X-Anon-Token` (si falta: `403 ANON_REQUIRED`; con `ANON_ENABLED` apagado: `403 ANON_DISABLED`).
 
 ### 📊 Encuestas
 ```
@@ -124,11 +134,17 @@ El sistema utiliza autenticación SSO. Incluir el token en el header:
 Authorization: Bearer <token>
 ```
 
+### Modos de encuesta
+`encuesta.modo` vale `google` (por defecto, exige sesión SSO para votar) o `anonima` (se vota sin cuenta, un voto por navegador; resultados orientativos). Sin sesión solo se pueden crear encuestas `anonima`, con fecha de cierre de hasta `ANON_MAX_DURATION_DAYS` (90). El modo no cambia después de crearla. Más detalle en `PLAN_ENCUESTAS_ANONIMAS.md` y, para retirar contenido, en `MODERACION.md`.
+
 ## 🛡️ Rate Limiting
 
-- **General**: 100 requests/15 min
-- **Votación**: 10 votos/15 min
-- **Crear encuestas**: 5 encuestas/hora
+- **General**: `GENERAL_RATE_LIMIT_MAX` (600) cada `GENERAL_RATE_LIMIT_WINDOW_MS` (15 min), por IP
+- **Votación (encuestas Google)**: 10 votos/15 min
+- **Crear encuestas (Google)**: 5 encuestas/hora
+- **Sin cuenta, por IP y por hora**: 20 identidades nuevas (`ANON_IDENTITY_LIMIT`), 3 encuestas (`ANON_CREATE_LIMIT`), 30 votos por encuesta (`ANON_VOTE_POLL_LIMIT`), 60 votos en total (`ANON_VOTE_TOTAL_LIMIT`)
+
+Los contadores viven en memoria: se reinician con el proceso y no se comparten entre instancias (con pm2 en cluster se multiplican). Detrás de nginx se usa `trust proxy = loopback`: nginx debe enviar `X-Forwarded-For`.
 
 ## 📁 Estructura del Proyecto
 
@@ -160,12 +176,14 @@ backend/
 ## 🗄️ Esquema de Base de Datos
 
 ### Tabla: usuario
-- `id_usuario` (VARCHAR, PK)
+- `tipo` (`sso` | `anonimo`, por defecto `sso`; migración 009)
+- `id_usuario` (VARCHAR, PK; las identidades sin cuenta son `anon_` + SHA-256)
 - `nombre` (VARCHAR)
 - `password_hash` (VARCHAR)
 - `fecha_registro` (TIMESTAMP)
 
 ### Tabla: encuesta
+- `modo` (`google` | `anonima`, por defecto `google`; migración 009)
 - `id_encuesta` (INT, PK, AUTO_INCREMENT)
 - `titulo` (VARCHAR)
 - `descripcion` (TEXT)
@@ -187,6 +205,12 @@ backend/
 - `id_usuario` (VARCHAR, FK)
 - `fecha_creacion` (TIMESTAMP)
 
+## 🧪 Pruebas
+
+```bash
+npm test    # node --test test/*.test.js: unitarias (token, IP, propiedad) e integración con la API
+```
+
 ## 🔧 Scripts Disponibles
 
 ```bash
@@ -195,6 +219,7 @@ npm run dev        # Iniciar en desarrollo con nodemon
 npm run migrate    # Ejecutar migraciones
 npm run rollback   # Revertir última migración
 npm run seed       # Ejecutar seeds
+npm test           # Ejecutar pruebas
 ```
 
 ## 🚨 Manejo de Errores
@@ -216,7 +241,7 @@ Los logs incluyen:
 - Timestamp
 - Método HTTP
 - Ruta
-- IP del cliente
+- (La IP no se registra: privacidad en encuestas sin cuenta)
 - Errores detallados
 
 ## 🔒 Seguridad
@@ -229,8 +254,8 @@ Los logs incluyen:
 
 ## 🚀 Despliegue
 
-1. Configurar variables de entorno de producción
-2. Ejecutar migraciones en BD de producción
+1. Configurar variables de entorno de producción (incluido `ANON_SECRET`, antes de reiniciar)
+2. Ejecutar migraciones en BD de producción (`deploy.sh` no migra; ver `deploy/PUBLICAR_ENCUESTAS_ANONIMAS.md`)
 3. Iniciar con `npm start`
 4. Configurar proxy reverso (nginx/apache)
 5. Configurar SSL/TLS

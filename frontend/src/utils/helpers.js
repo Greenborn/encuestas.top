@@ -127,3 +127,11 @@ export function nextColor(usados = []) {
   const libre = OPTION_COLORS.find(c => !set.has(c.toLowerCase()))
   return libre || OPTION_COLORS[usados.length % OPTION_COLORS.length]
 }
+
+// Modo de la encuesta: ausente o 'google' => pide cuenta; cualquier otro valor se trata como sin cuenta
+export function esModoGoogle(modo) {
+  return !modo || modo === 'google'
+}
+
+export const TEXTO_ANON_VOTAR = 'Guardamos un identificador en tu navegador para contar un voto por navegador. No pedimos tu nombre ni tu correo.'
+export const TEXTO_ANON_RESULTADOS = 'Encuesta sin cuenta: los resultados son orientativos.'

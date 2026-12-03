@@ -1,9 +1,13 @@
 const rateLimit = require('express-rate-limit');
+const { claveIp } = require('./anonLimiters');
 
 // Rate limiter general para la API
+// Por IP (IPv6 agrupada por /64). 100 era poco para una IP compartida (escuela, red móvil):
+// por defecto 600 cada 15 min; configurable con GENERAL_RATE_LIMIT_MAX / GENERAL_RATE_LIMIT_WINDOW_MS.
 const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 100, // máximo 100 requests por ventana
+  windowMs: parseInt(process.env.GENERAL_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  max: parseInt(process.env.GENERAL_RATE_LIMIT_MAX) || 600,
+  keyGenerator: (req) => claveIp(req.ip),
   message: {
     success: false,
     message: 'Demasiadas solicitudes, intenta de nuevo más tarde',
@@ -24,6 +28,8 @@ const votingLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  // Lo anónimo se limita en anonLimiters.js; este límite sigue igual para encuestas google
+  skip: (req) => !!req.encuesta && req.encuesta.modo === 'anonima',
   // Usar IP + user ID para el rate limiting si está disponible
   keyGenerator: (req) => {
     const userId = req.user?.id || 'anonymous';
@@ -42,6 +48,8 @@ const createPollLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  // Las encuestas anónimas se limitan en anonLimiters.js (por IP)
+  skip: (req) => req.modoEncuesta === 'anonima',
   keyGenerator: (req) => {
     const userId = req.user?.id || req.ip;
     return `create-poll-${userId}`;

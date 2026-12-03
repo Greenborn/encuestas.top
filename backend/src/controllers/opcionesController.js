@@ -1,5 +1,6 @@
 const db = require('../database/connection');
 const { body, validationResult } = require('express-validator');
+const { autorizarEscritura } = require('../auth/propiedad');
 
 class OpcionesController {
 
@@ -20,15 +21,9 @@ class OpcionesController {
 
       const { id } = req.params;
       const { texto_opcion, color = '#007bff' } = req.body;
-      const userId = req.user.id;
 
-      // Verificar que la encuesta existe y pertenece al usuario
-      const encuesta = await db('encuesta')
-        .where({
-          id_encuesta: id,
-          id_usuario: userId
-        })
-        .first();
+      // Verificar que la encuesta existe y pertenece a quien escribe (cuenta o identidad anónima)
+      const encuesta = await db('encuesta').where({ id_encuesta: id }).first();
 
       if (!encuesta) {
         return res.status(404).json({
@@ -37,6 +32,8 @@ class OpcionesController {
           error: 'POLL_NOT_FOUND_OR_UNAUTHORIZED'
         });
       }
+
+      if (!autorizarEscritura(req, res, encuesta, 'Encuesta no encontrada o no tienes permisos para modificarla')) return;
 
       // Verificar que la encuesta no haya finalizado
       if (encuesta.fecha_finalizacion && new Date(encuesta.fecha_finalizacion) <= new Date()) {
@@ -158,15 +155,9 @@ class OpcionesController {
   static async eliminarOpcion(req, res) {
     try {
       const { id, opcionId } = req.params;
-      const userId = req.user.id;
 
-      // Verificar que la encuesta existe y pertenece al usuario
-      const encuesta = await db('encuesta')
-        .where({
-          id_encuesta: id,
-          id_usuario: userId
-        })
-        .first();
+      // Verificar que la encuesta existe y pertenece a quien escribe (cuenta o identidad anónima)
+      const encuesta = await db('encuesta').where({ id_encuesta: id }).first();
 
       if (!encuesta) {
         return res.status(404).json({
@@ -175,6 +166,8 @@ class OpcionesController {
           error: 'POLL_NOT_FOUND_OR_UNAUTHORIZED'
         });
       }
+
+      if (!autorizarEscritura(req, res, encuesta, 'Encuesta no encontrada o no tienes permisos para modificarla')) return;
 
       // Verificar que la opción existe y pertenece a la encuesta
       const opcion = await db('opcion_encuesta')
@@ -252,15 +245,9 @@ class OpcionesController {
 
       const { id, opcionId } = req.params;
       const { texto_opcion, color } = req.body;
-      const userId = req.user.id;
 
-      // Verificar que la encuesta existe y pertenece al usuario
-      const encuesta = await db('encuesta')
-        .where({
-          id_encuesta: id,
-          id_usuario: userId
-        })
-        .first();
+      // Verificar que la encuesta existe y pertenece a quien escribe (cuenta o identidad anónima)
+      const encuesta = await db('encuesta').where({ id_encuesta: id }).first();
 
       if (!encuesta) {
         return res.status(404).json({
@@ -269,6 +256,8 @@ class OpcionesController {
           error: 'POLL_NOT_FOUND_OR_UNAUTHORIZED'
         });
       }
+
+      if (!autorizarEscritura(req, res, encuesta, 'Encuesta no encontrada o no tienes permisos para modificarla')) return;
 
       // Verificar que la opción existe y pertenece a la encuesta
       const opcion = await db('opcion_encuesta')

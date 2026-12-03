@@ -50,6 +50,10 @@ Miniaplicación de encuestas públicas, con interacción social. El diseño y es
 	- Compartir como imagen
 	- Descargar imagen del gráfico
 
+### 4 bis. Encuestas sin cuenta
+- Cada encuesta tiene modo `google` o `anonima`; las anónimas se crean y votan sin sesión (un voto por navegador, resultados orientativos).
+- El detalle incluye un enlace de denuncia por correo (`VITE_CORREO_DENUNCIAS`) y la ruta `/privacidad-encuestas` explica cookie, localStorage y datos.
+
 ### 5. Área Restringida
 - Vista que se muestra si el usuario intenta acceder a una función/vista solo para usuarios registrados sin sesión activa
 - Mensaje aclarando que la función/vista es solo para usuarios con sesión iniciada
@@ -76,6 +80,7 @@ Miniaplicación de encuestas públicas, con interacción social. El diseño y es
 
 ## Configuraciones mínimas
 - URL base del backend
+- Correo de denuncias (VITE_CORREO_DENUNCIAS, opcional)
 - Parámetros de autenticación SSO
 
 

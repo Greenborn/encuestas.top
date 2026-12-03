@@ -1,8 +1,57 @@
 const db = require('../database/connection');
 const { body, validationResult } = require('express-validator');
+const Usuario = require('../models/Usuario');
+const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
+  responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
+const { esDuenio, autorizarEscritura, responderFalloSesion } = require('../auth/propiedad');
+
+const MODOS = ['google', 'anonima'];
+
+// Quita id_usuario (dato interno) de lo que se devuelve al cliente
+function sinIdUsuario(obj) {
+  if (!obj) return obj;
+  const { id_usuario, ...resto } = obj;
+  return resto;
+}
 
 class EncuestasController {
   
+  /**
+   * Resuelve el modo y la identidad antes de validar/crear (middleware).
+   * - Sin sesión: modo siempre 'anonima'. Si se pidió 'google' o vino un Authorization inválido o vencido
+   *   (también al pedir 'anonima'), se responde el error de sesión: la encuesta no se crea en silencio a
+   *   nombre del navegador cuando el cliente creía estar con su cuenta. El cliente muestra el aviso y
+   *   deja reintentar sin cuenta.
+   * - Con sesión: 'google' por defecto, 'anonima' si se pide.
+   */
+  static prepararCreacion(req, res, next) {
+    const pedido = req.body ? req.body.modo : undefined;
+    if (pedido !== undefined && (typeof pedido !== 'string' || !MODOS.includes(pedido))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Modo inválido: debe ser "google" o "anonima"',
+        error: 'INVALID_MODE'
+      });
+    }
+
+    let modo;
+    if (req.user) {
+      modo = pedido || 'google';
+    } else {
+      if (pedido === 'google') return responderFalloSesion(req, res);
+      if (req.authFallo) return responderFalloSesion(req, res);
+      modo = 'anonima';
+    }
+
+    if (modo === 'anonima') {
+      if (!anonHabilitado()) return responderAnonDeshabilitado(res);
+      // Sin cuenta el dueño es la identidad anónima: exige la cabecera X-Anon-Token (403 ANON_REQUIRED)
+      if (!req.user && !exigirAnon(req, res)) return;
+    }
+    req.modoEncuesta = modo;
+    next();
+  }
+
   /**
    * Crear nueva encuesta
    * POST /api/encuestas
@@ -19,17 +68,31 @@ class EncuestasController {
       }
 
       const { titulo, descripcion, fecha_finalizacion, opciones } = req.body;
-      const id_usuario = req.user.id;
+      const modo = req.modoEncuesta;
+
+      if (modo === 'anonima' && !(Array.isArray(opciones) && opciones.length >= 2 && opciones.length <= 10)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Datos de entrada inválidos',
+          errors: [{ msg: 'Debe haber entre 2 y 10 opciones', path: 'opciones', location: 'body' }]
+        });
+      }
+
+      // Dueño: la cuenta si hay sesión; si no, la identidad anónima
+      const id_usuario = req.user ? String(req.user.id) : idUsuarioAnonimo(identidadEscritura(req).id);
 
       // Iniciar transacción
       const trx = await db.transaction();
 
       try {
+        if (!req.user) await Usuario.crearAnonimo(id_usuario, trx);
+
         // Crear la encuesta
         const [id_encuesta] = await trx('encuesta').insert({
           titulo,
           descripcion,
           id_usuario,
+          modo,
           fecha_finalizacion: fecha_finalizacion ? new Date(fecha_finalizacion) : null,
           resultado_preliminar: JSON.stringify({})
         });
@@ -48,12 +111,12 @@ class EncuestasController {
         await trx.commit();
 
         // Obtener la encuesta completa con opciones
-  const encuestaCompleta = await EncuestasController.obtenerEncuestaCompleta(id_encuesta);
+        const encuestaCompleta = await EncuestasController.obtenerEncuestaCompleta(id_encuesta);
 
         res.status(201).json({
           success: true,
           message: 'Encuesta creada exitosamente',
-          data: encuestaCompleta
+          data: sinIdUsuario(encuestaCompleta)
         });
 
       } catch (error) {
@@ -110,40 +173,42 @@ class EncuestasController {
         .limit(limit)
         .offset(offset);
 
-      // Para cada encuesta, verificar si el usuario puede votar y agregar opciones
-      const encuestasConEstado = await Promise.all(
-        encuestas.map(async (encuesta) => {
-          let puedeVotar = false;
-          let yaVoto = false;
+      // Estado del visitante en todas las encuestas de la página, con consultas por lote
+      const ids = encuestas.map(e => e.id_encuesta);
+      const hashes = idsAnonimos(req);
+      const identidades = [];
+      if (userId) identidades.push(String(userId));
+      identidades.push(...hashes);
 
-          if (userId) {
-            const votoExistente = await db('voto_encuesta')
-              .where({
-                id_encuesta: encuesta.id_encuesta,
-                id_usuario: userId
-              })
-              .first();
+      const votadas = new Set();
+      if (ids.length && identidades.length) {
+        const votos = await db('voto_encuesta')
+          .select('id_encuesta', 'id_usuario')
+          .whereIn('id_encuesta', ids)
+          .whereIn('id_usuario', identidades);
+        for (const v of votos) votadas.add(`${v.id_encuesta}:${v.id_usuario}`);
+      }
 
-            yaVoto = !!votoExistente;
-            puedeVotar = !yaVoto && (!encuesta.fecha_finalizacion || new Date(encuesta.fecha_finalizacion) > new Date());
-          }
+      const opcionesPorEncuesta = new Map();
+      if (ids.length) {
+        const todas = await db('opcion_encuesta')
+          .select('*')
+          .whereIn('id_encuesta', ids)
+          .orderBy('id_opcion');
+        for (const o of todas) {
+          if (!opcionesPorEncuesta.has(o.id_encuesta)) opcionesPorEncuesta.set(o.id_encuesta, []);
+          opcionesPorEncuesta.get(o.id_encuesta).push(o);
+        }
+      }
 
-          // Obtener opciones de la encuesta
-          const opciones = await db('opcion_encuesta')
-            .select('*')
-            .where('id_encuesta', encuesta.id_encuesta)
-            .orderBy('id_opcion');
-
-          // Eliminar nombre_creador y email_creador si existen
-          return {
-            ...encuesta,
-            puede_votar: puedeVotar,
-            ya_voto: yaVoto,
-            es_propietario: userId === encuesta.id_usuario,
-            opciones
-          };
-        })
-      );
+      const encuestasConEstado = encuestas.map((encuesta) => {
+        const estado = EncuestasController.estadoVisitante(req, encuesta, hashes, (idUsr) => votadas.has(`${encuesta.id_encuesta}:${idUsr}`));
+        return {
+          ...sinIdUsuario(encuesta),
+          ...estado,
+          opciones: opcionesPorEncuesta.get(encuesta.id_encuesta) || []
+        };
+      });
 
       res.json({
         success: true,
@@ -187,38 +252,24 @@ class EncuestasController {
         });
       }
 
-      // Verificar estado del usuario con respecto a esta encuesta
-      let puedeVotar = false;
-      let yaVoto = false;
-      let esPropietario = false;
-
-      if (userId) {
-        // Comparar como string para evitar problemas de tipo
-        esPropietario = String(userId) === String(encuesta.id_usuario);
-        const votoExistente = await db('voto_encuesta')
-          .where({
-            id_encuesta: id,
-            id_usuario: userId
-          })
-          .first();
-
-        yaVoto = !!votoExistente;
-        let fechaFin = encuesta.fecha_finalizacion;
-        if (fechaFin && typeof fechaFin === 'string' && fechaFin.length === 10) {
-          // Si solo viene la fecha, agregar hora 23:59:59 en UTC
-          fechaFin = `${fechaFin}T23:59:59Z`;
-        }
-        puedeVotar = !yaVoto && (!fechaFin || new Date(fechaFin) > new Date());
+      // Verificar estado del visitante con respecto a esta encuesta
+      const hashes = idsAnonimos(req);
+      const identidades = encuesta.modo === 'anonima' ? hashes : (userId ? [String(userId)] : []);
+      let votos = [];
+      if (identidades.length) {
+        votos = await db('voto_encuesta')
+          .select('id_usuario')
+          .where('id_encuesta', id)
+          .whereIn('id_usuario', identidades);
       }
+      const votantes = new Set(votos.map(v => v.id_usuario));
+      const estado = EncuestasController.estadoVisitante(req, encuesta, hashes, (idUsr) => votantes.has(idUsr));
 
-      // Eliminar nombre_creador y email_creador si existen
       res.json({
         success: true,
         data: {
-          ...encuesta,
-          puede_votar: puedeVotar,
-          ya_voto: yaVoto,
-          es_propietario: esPropietario
+          ...sinIdUsuario(encuesta),
+          ...estado
         }
       });
 
@@ -239,15 +290,8 @@ class EncuestasController {
   static async eliminarEncuesta(req, res) {
     try {
       const { id } = req.params;
-      const userId = req.user.id;
-
-      // Verificar que la encuesta existe y pertenece al usuario
-      const encuesta = await db('encuesta')
-        .where({
-          id_encuesta: id,
-          id_usuario: userId
-        })
-        .first();
+      // Verificar que la encuesta existe y pertenece a quien escribe (cuenta o identidad anónima)
+      const encuesta = await db('encuesta').where({ id_encuesta: id }).first();
 
       if (!encuesta) {
         return res.status(404).json({
@@ -256,6 +300,8 @@ class EncuestasController {
           error: 'POLL_NOT_FOUND_OR_UNAUTHORIZED'
         });
       }
+
+      if (!autorizarEscritura(req, res, encuesta, 'Encuesta no encontrada o no tienes permisos para eliminarla')) return;
 
       // Eliminar la encuesta (las opciones y votos se eliminan por CASCADE)
       await db('encuesta')
@@ -275,6 +321,32 @@ class EncuestasController {
         error: 'INTERNAL_SERVER_ERROR'
       });
     }
+  }
+
+  /**
+   * Calcula ya_voto, puede_votar y es_propietario con una única regla (listado y detalle).
+   * - modo 'google': cuenta (req.user). - modo 'anonima': ids anónimos válidos (cookie o cabecera).
+   * puede_votar en 'anonima' no exige identidad previa (se obtiene con GET /api/anonimo/sesion),
+   * pero sí que ANON_ENABLED esté activo.
+   */
+  static estadoVisitante(req, encuesta, hashes, haVotado) {
+    const anonima = encuesta.modo === 'anonima';
+    const identidades = anonima ? hashes : (req.user ? [String(req.user.id)] : []);
+    const yaVoto = identidades.some(haVotado);
+
+    let fechaFin = encuesta.fecha_finalizacion;
+    if (fechaFin && typeof fechaFin === 'string' && fechaFin.length === 10) {
+      // Si solo viene la fecha, agregar hora 23:59:59 en UTC
+      fechaFin = `${fechaFin}T23:59:59Z`;
+    }
+    const abierta = !fechaFin || new Date(fechaFin) > new Date();
+    const habilitado = anonima ? anonHabilitado() : !!req.user;
+
+    return {
+      puede_votar: habilitado && !yaVoto && abierta,
+      ya_voto: yaVoto,
+      es_propietario: esDuenio(req, encuesta.id_usuario, hashes)
+    };
   }
 
   /**
@@ -364,6 +436,26 @@ class EncuestasController {
           return true;
         }),
       
+      // Encuestas anónimas: fecha de cierre obligatoria y como máximo ANON_MAX_DURATION_DAYS (90)
+      // más un día de tolerancia (el frontend envía 'YYYY-MM-DDT23:59:00' sin zona horaria).
+      body('fecha_finalizacion')
+        .if((value, { req }) => req.modoEncuesta === 'anonima')
+        .custom((value) => {
+          if (value === undefined || value === null || value === '') {
+            throw new Error('La fecha de finalización es obligatoria en encuestas sin cuenta');
+          }
+          if (typeof value !== 'string') return true; // el formato lo valida la regla anterior
+          const fecha = new Date(value.length === 10 ? `${value}T23:59:59` : value);
+          if (isNaN(fecha.getTime())) return true;
+          const dias = parseInt(process.env.ANON_MAX_DURATION_DAYS, 10);
+          const maxDias = Number.isInteger(dias) && dias > 0 ? dias : 90;
+          const limite = Date.now() + (maxDias + 1) * 24 * 60 * 60 * 1000;
+          if (fecha.getTime() > limite) {
+            throw new Error(`La fecha de finalización no puede superar los ${maxDias} días en encuestas sin cuenta`);
+          }
+          return true;
+        }),
+
       body('opciones')
         .optional()
         .isArray({ min: 2, max: 10 })

@@ -41,6 +41,12 @@ A continuación se definen las tablas principales para la gestión de encuestas 
 
 > PK = Primary Key, AI = Auto Increment, FK = Foreign Key
 
+## Encuestas sin cuenta
+- `encuesta.modo` (`google` | `anonima`) y `usuario.tipo` (`sso` | `anonimo`), migración 009.
+- Identidad anónima: token firmado con `ANON_SECRET`, cookie `encuestas_top_anon` y cabecera `X-Anon-Token`; `GET /api/anonimo/sesion` la crea o recupera. En la base es una fila de `usuario` con id `anon_` + SHA-256.
+- `ANON_ENABLED` activa o apaga crear y votar sin cuenta. Límites por IP en memoria (`ANON_*`), sin guardar la IP junto al voto.
+- Pruebas: `npm test` en `backend/` (`node --test`).
+
 ## Configuraciones
 Las configuraciones se definiran en .env
 No olvides agregar .gitignore
@@ -54,6 +60,7 @@ los parametros a configuragar en .env son:
 - contraseña usuario base de datos
 - url servicio de autenticacion
 - url de servicio rate limit
+- ANON_SECRET (obligatorio), ANON_ENABLED y límites ANON_* (ver .env.example)
 
 ## Endpoints
 A continuación se definen los principales endpoints REST para la gestión de usuarios, encuestas, opciones y votos:

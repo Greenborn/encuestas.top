@@ -1,4 +1,7 @@
 import apiClient from '@/config/axios'
+import { escribirComoAnonimo } from '@/services/anonimoService'
+import { isAuthenticated } from '@/session/sso'
+import { codigoError } from '@/utils/errores'
 
 /**
  * Servicio para gestión de encuestas
@@ -27,16 +30,30 @@ export default {
   /**
    * Crear nueva encuesta
    */
-  async crearEncuesta(data) {
-    const response = await apiClient.post('/encuestas', data)
+  async crearEncuesta(data, { anonimo = false } = {}) {
+    const enviar = () => apiClient.post('/encuestas', data)
+    const response = anonimo ? await escribirComoAnonimo(enviar) : await enviar()
     return response.data
   },
 
   /**
    * Eliminar encuesta (solo propietario)
    */
-  async eliminarEncuesta(id) {
-    const response = await apiClient.delete(`/encuestas/${id}`)
+  async eliminarEncuesta(id, { anonimo = false } = {}) {
+    const enviar = () => apiClient.delete(`/encuestas/${id}`)
+    let response
+    if (!anonimo) {
+      response = await enviar()
+    } else {
+      try {
+        response = await escribirComoAnonimo(enviar)
+      } catch (err) {
+        // Dueño con cuenta en una encuesta sin cuenta: si no hay identidad anónima, se intenta con la sesión
+        const c = codigoError(err)
+        if (isAuthenticated() && (c === 'ANON_DISABLED' || c === 'ANON_STORAGE_BLOCKED')) response = await enviar()
+        else throw err
+      }
+    }
     return response.data
   },
 
@@ -59,8 +76,9 @@ export default {
   /**
    * Votar por una opción
    */
-  async votar(idEncuesta, data) {
-    const response = await apiClient.post(`/encuestas/${idEncuesta}/votar`, data)
+  async votar(idEncuesta, data, { anonimo = false } = {}) {
+    const enviar = () => apiClient.post(`/encuestas/${idEncuesta}/votar`, data)
+    const response = anonimo ? await escribirComoAnonimo(enviar) : await enviar()
     return response.data
   },
 

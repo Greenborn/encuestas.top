@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ssoClient } from '../session/sso'
+import { leerToken } from '../session/anonimo'
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api',
@@ -8,6 +9,13 @@ const apiClient = axios.create({
   },
   withCredentials: true
 })
+
+function esUrlDeLaApi(config) {
+  const url = config.url || ''
+  if (!/^(https?:)?\/\//i.test(url)) return true // relativa: va a baseURL
+  const base = config.baseURL || apiClient.defaults.baseURL || ''
+  return !!base && url.startsWith(base)
+}
 
 // Token SSO y unique_id en cada request (el paquete no cubre interceptores de axios)
 apiClient.interceptors.request.use(
@@ -19,6 +27,14 @@ apiClient.interceptors.request.use(
     }
     if (!config.params) config.params = {}
     config.params.unique_id = ssoClient.getUniqueId()
+    // Identidad anónima: solo hacia la API propia, nunca a otros dominios
+    if (!config.skipAnonHeader && esUrlDeLaApi(config)) {
+      const anon = leerToken()
+      if (anon) {
+        config.headers = config.headers || {}
+        config.headers['X-Anon-Token'] = anon
+      }
+    }
     return config
   },
   (error) => Promise.reject(error)

@@ -94,7 +94,11 @@ const ejemplo = [
           <div>
             <h2 id="privacy-title" class="privacy-title">Tu privacidad</h2>
             <p>
-              No compartimos información sobre tus preferencias de voto. El email solo se utiliza para validar tu usuario y asegurar que cada persona vote una sola vez <small>(en la medida de lo posible)</small>, y el nombre no se almacena en la base de datos del sistema de votación.
+              En las encuestas con Google, el email solo se usa para validar tu usuario y evitar votos repetidos <small>(en la medida de lo posible)</small>, y el nombre no se guarda en la base de datos de votación.
+            </p>
+            <p class="privacy-extra">
+              En las encuestas sin cuenta no pedimos nombre ni correo: guardamos un identificador en tu navegador para contar un voto por navegador, y sus resultados son orientativos.
+              <router-link to="/privacidad-encuestas">Ver detalles de privacidad</router-link>
             </p>
           </div>
         </div>
@@ -174,6 +178,9 @@ const ejemplo = [
 .privacy-card .step-icon { margin-bottom: 0; }
 .privacy-title { font-size: 1.25rem; margin-bottom: 0.4rem; }
 .privacy-card p { margin: 0; color: var(--c-ink-2); max-width: 46rem; }
+
+.privacy-extra { margin-top: 0.75rem !important; }
+.privacy-card a { display: inline-block; min-height: 44px; line-height: 44px; }
 
 .cta { padding: 2rem 0 0; }
 .cta-box {

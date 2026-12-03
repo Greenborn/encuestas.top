@@ -4,11 +4,12 @@
       <section class="registro-card card">
         <h1>Ingresá para participar</h1>
         <p class="registro-texto">
-          Para crear encuestas y votar necesitás una cuenta. Ingresá con tu cuenta de Google y volvés a lo que estabas haciendo.
+          Para esta función necesitás una cuenta. Ingresá con tu cuenta de Google y volvés a lo que estabas haciendo.
+          Las encuestas sin cuenta se pueden crear y votar sin ingresar.
         </p>
         <ul class="registro-lista">
-          <li><Check :size="18" aria-hidden="true" /> Crear tus propias encuestas</li>
-          <li><Check :size="18" aria-hidden="true" /> Votar en las encuestas abiertas</li>
+          <li><Check :size="18" aria-hidden="true" /> Crear encuestas que piden cuenta para votar</li>
+          <li><Check :size="18" aria-hidden="true" /> Votar en las encuestas con Google</li>
         </ul>
         <button type="button" class="btn btn-primary btn-lg registro-btn" @click="irARegistro">
           Ingresar con Google

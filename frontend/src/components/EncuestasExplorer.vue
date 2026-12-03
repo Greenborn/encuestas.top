@@ -104,6 +104,7 @@ const votoExitoso = () => { seleccionada.value = null; cargar() }
       :encuesta="seleccionada"
       @close="seleccionada = null"
       @voto-exitoso="votoExitoso"
+      @refrescar="cargar"
     />
   </section>
 </template>

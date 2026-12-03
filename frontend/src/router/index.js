@@ -19,7 +19,7 @@ const routes = [
     path: '/encuestas/nueva',
     name: 'EncuestaCrear',
     component: () => import('@/views/EncuestaCrear.vue'),
-    meta: { title: 'Crear encuesta', requiresAuth: true }
+    meta: { title: 'Crear encuesta' }
   },
   {
     path: '/encuestas/:id',
@@ -32,6 +32,12 @@ const routes = [
     name: 'EncuestaResultados',
     component: () => import('@/views/EncuestaDetalle.vue'),
     meta: { title: 'Resultados de la encuesta' }
+  },
+  {
+    path: '/privacidad-encuestas',
+    name: 'PrivacidadEncuestas',
+    component: () => import('@/views/PrivacidadEncuestas.vue'),
+    meta: { title: 'Privacidad en encuestas sin cuenta' }
   },
   {
     path: '/restringida',

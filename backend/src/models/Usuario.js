@@ -1,14 +1,19 @@
-const db = require('../config/database');
+const db = require('../database/connection');
 
 class Usuario {
-  static async crear(datosUsuario) {
+  // Alta idempotente: si la fila ya existe (p. ej. dos pedidos simultáneos) no falla ni la modifica.
+  // `conexion` puede ser una transacción de knex.
+  static async crear(datosUsuario, conexion = db) {
     const moment = require('moment-timezone');
     const now = moment().tz('America/Argentina/Buenos_Aires').format('YYYY-MM-DD HH:mm:ss');
-    datosUsuario.creado_el = now;
-    datosUsuario.actualizado_el = now;
+    const fila = { ...datosUsuario, creado_el: now, actualizado_el: now };
     // Ya no se requiere nombre ni apodo
-  const [id] = await db('usuario').insert(datosUsuario);
-  return this.obtenerPorId(id);
+    await conexion('usuario').insert(fila).onConflict('id_usuario').ignore();
+    return conexion('usuario').where({ id_usuario: fila.id_usuario }).first();
+  }
+
+  static async crearAnonimo(idUsuario, conexion = db) {
+    return this.crear({ id_usuario: idUsuario, tipo: 'anonimo' }, conexion);
   }
 
   static async obtenerPorId(id) {

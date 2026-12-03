@@ -2,10 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
 require('dotenv').config();
 
 // Importar rutas
 const encuestasRoutes = require('./routes/encuestas');
+const anonimoRoutes = require('./routes/anonimo');
 const usuariosRoutes = require('./routes/usuarios');
 const estadisticasRoutes = require('./routes/estadisticas');
 
@@ -37,7 +39,8 @@ const corsOptions = {
   credentials: true,
   optionsSuccessStatus: 200,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Anon-Token'],
+  exposedHeaders: ['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'RateLimit-Policy']
 };
 
 app.use(cors(corsOptions));
@@ -47,7 +50,7 @@ app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || 'http://localhost:5177');
   res.header('Access-Control-Allow-Credentials', 'true');
   res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With');
+  res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With,X-Anon-Token');
   next();
 });
 
@@ -60,13 +63,15 @@ app.options('*', (req, res) => {
 app.use(generalLimiter);
 
 // Middlewares de parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Middleware de logging
 app.use((req, res, next) => {
   const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] ${req.method} ${req.path} - IP: ${req.ip}`);
+  // Sin IP en el log (privacidad, plan sección 8)
+  console.log(`[${timestamp}] ${req.method} ${req.path}`);
   next();
 });
 
@@ -82,6 +87,7 @@ app.get('/health', (req, res) => {
 
 // Rutas principales
 app.use('/api/encuestas', encuestasRoutes);
+app.use('/api/anonimo', anonimoRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/estadisticas', estadisticasRoutes);
 
@@ -96,8 +102,17 @@ app.use('*', (req, res) => {
 
 // Middleware de manejo de errores global
 app.use((error, req, res, next) => {
+  // Cuerpo demasiado grande (JSON o urlencoded)
+  if (error && (error.type === 'entity.too.large' || error.status === 413)) {
+    return res.status(413).json({
+      success: false,
+      message: 'El cuerpo de la solicitud es demasiado grande',
+      error: 'PAYLOAD_TOO_LARGE'
+    });
+  }
+
   console.error('Error no manejado:', error);
-  
+
   // Error de validación de JSON
   if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
     return res.status(400).json({

@@ -34,12 +34,7 @@ const handleLogin = () => {
 }
 
 const handleCreateEncuesta = () => {
-  if (!isAuth.value) {
-    localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva')
-    router.push('/registro-requerido')
-  } else {
-    router.push('/encuestas/nueva')
-  }
+  router.push('/encuestas/nueva')
   closeMenu()
 }
 

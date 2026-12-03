@@ -3,12 +3,19 @@ const router = express.Router();
 const EncuestasController = require('../controllers/encuestasController');
 const OpcionesController = require('../controllers/opcionesController');
 const VotosController = require('../controllers/votosController');
-const { authSesion, authSesionOpcional } = require('../auth/sso');
+const { authSesionDiferida, authSesionOpcional } = require('../auth/sso');
+const { cargarAnon } = require('../auth/anonimo');
 const { votingLimiter, createPollLimiter } = require('../middleware/rateLimiter');
+const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimiter } = require('../middleware/anonLimiters');
 
 // Rutas de encuestas
+// Sesión diferida: con Authorization se valida igual que antes; sin él (o con 400/401) el
+// controlador decide según el modo. Las identidades anónimas se leen con cargarAnon.
 router.post('/', 
-  authSesion,
+  authSesionDiferida,
+  cargarAnon,
+  EncuestasController.prepararCreacion,
+  crearAnonimaLimiter,
   createPollLimiter,
   EncuestasController.validarCrearEncuesta(),
   EncuestasController.crearEncuesta
@@ -16,22 +23,26 @@ router.post('/',
 
 router.get('/', 
   authSesionOpcional, 
+  cargarAnon,
   EncuestasController.listarEncuestas
 );
 
 router.get('/:id', 
   authSesionOpcional,
+  cargarAnon,
   EncuestasController.obtenerEncuesta
 );
 
 router.delete('/:id', 
-  authSesion,
+  authSesionDiferida,
+  cargarAnon,
   EncuestasController.eliminarEncuesta
 );
 
 // Rutas de opciones de encuesta
 router.post('/:id/opciones', 
-  authSesion,
+  authSesionDiferida,
+  cargarAnon,
   OpcionesController.validarOpcion(),
   OpcionesController.agregarOpcion
 );
@@ -41,19 +52,25 @@ router.get('/:id/opciones',
 );
 
 router.put('/:id/opciones/:opcionId', 
-  authSesion,
+  authSesionDiferida,
+  cargarAnon,
   OpcionesController.validarActualizarOpcion(),
   OpcionesController.actualizarOpcion
 );
 
 router.delete('/:id/opciones/:opcionId', 
-  authSesion,
+  authSesionDiferida,
+  cargarAnon,
   OpcionesController.eliminarOpcion
 );
 
 // Rutas de votación
 router.post('/:id/votar', 
-  authSesion,
+  authSesionDiferida,
+  cargarAnon,
+  VotosController.prepararVoto,
+  votarAnonimaEncuestaLimiter,
+  votarAnonimaTotalLimiter,
   votingLimiter,
   VotosController.validarVoto(),
   VotosController.votar

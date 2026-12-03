@@ -27,6 +27,7 @@ const irAlContenido = () => {
           <span class="site-footer-year">© {{ year }}</span>
         </p>
         <nav class="site-footer-links" aria-label="Información legal">
+          <router-link to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
           <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
           <a href="https://greenborn.com.ar/condiciones-servicio.html" target="_blank" rel="noopener">Condiciones de servicio</a>
         </nav>

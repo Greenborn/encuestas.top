@@ -1,15 +1,19 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert } from 'lucide-vue-next'
+import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert, Trash2, Info } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
 import { isAuthenticated } from '../session/sso'
-import { isExpired, formatDateShort, textoCierre } from '@/utils/helpers'
+import { isExpired, formatDateShort, textoCierre, esModoGoogle, TEXTO_ANON_RESULTADOS } from '@/utils/helpers'
+import { mensajeError } from '@/utils/errores'
+import { mailtoDenuncia } from '@/utils/contacto'
 import GraficoResultados from '@/components/GraficoResultados.vue'
 import CompartirModal from '@/components/CompartirModal.vue'
 import VotarModal from '@/components/VotarModal.vue'
 import ConfirmarVotoModal from '@/components/ConfirmarVotoModal.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import ModoBadge from '@/components/ui/ModoBadge.vue'
+import BaseModal from '@/components/ui/BaseModal.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 
@@ -42,8 +46,35 @@ let cargaSeq = 0
 
 const cerrada = computed(() => !!encuesta.value && isExpired(encuesta.value.fecha_finalizacion))
 const logueado = computed(() => isAuthenticated())
-const puedeVotar = computed(() => !!encuesta.value && !cerrada.value && (!logueado.value || !encuesta.value.ya_voto))
-const yaVoto = computed(() => !!encuesta.value && logueado.value && !!encuesta.value.ya_voto)
+const esGoogle = computed(() => !encuesta.value || esModoGoogle(encuesta.value.modo))
+// Con Google se conserva el comportamiento de siempre; sin cuenta manda lo que calcula el servidor
+const puedeVotar = computed(() => {
+  if (!encuesta.value || cerrada.value) return false
+  if (!esGoogle.value) return !encuesta.value.ya_voto && !!encuesta.value.puede_votar
+  return !logueado.value || !encuesta.value.ya_voto
+})
+const yaVoto = computed(() => !!encuesta.value && !!encuesta.value.ya_voto && (!esGoogle.value || logueado.value))
+const votoNoDisponible = computed(() => !!encuesta.value && !esGoogle.value && !cerrada.value && !encuesta.value.ya_voto && !encuesta.value.puede_votar)
+
+const confirmandoBorrado = ref(false)
+const borrando = ref(false)
+const errorBorrado = ref(null)
+
+const abrirBorrado = () => { errorBorrado.value = null; confirmandoBorrado.value = true }
+const borrarEncuesta = async () => {
+  if (borrando.value) return
+  borrando.value = true
+  errorBorrado.value = null
+  try {
+    await encuestasService.eliminarEncuesta(encuesta.value.id_encuesta, { anonimo: !esGoogle.value })
+    confirmandoBorrado.value = false
+    router.push('/encuestas')
+  } catch (err) {
+    errorBorrado.value = mensajeError(err, 'No pudimos eliminar la encuesta. Probá de nuevo en unos instantes.')
+  } finally {
+    borrando.value = false
+  }
+}
 const hayOpciones = computed(() => !!encuesta.value && Array.isArray(encuesta.value.opciones) && encuesta.value.opciones.length > 0)
 
 const cargarDatos = async ({ silencioso = false } = {}) => {
@@ -68,8 +99,10 @@ const cargarDatos = async ({ silencioso = false } = {}) => {
 }
 
 const limpiarPendiente = () => {
-  localStorage.removeItem(KEY_PENDIENTE)
-  localStorage.removeItem(KEY_RETURN)
+  try {
+    localStorage.removeItem(KEY_PENDIENTE)
+    localStorage.removeItem(KEY_RETURN)
+  } catch { /* localStorage bloqueado: nada que limpiar */ }
 }
 
 const resetEstado = () => {
@@ -106,10 +139,14 @@ watch(() => route.params.id, (nuevo, viejo) => {
 
 // Mostrar la confirmación del voto pendiente tras iniciar sesión
 const evaluarVotoPendiente = (enc) => {
-  const votoPendiente = localStorage.getItem(KEY_PENDIENTE)
-  const returnId = localStorage.getItem(KEY_RETURN)
+  let votoPendiente = null
+  let returnId = null
+  try {
+    votoPendiente = localStorage.getItem(KEY_PENDIENTE)
+    returnId = localStorage.getItem(KEY_RETURN)
+  } catch { /* localStorage bloqueado: no hay voto pendiente */ }
   if (
-    !isAuthenticated() || !votoPendiente || !returnId ||
+    !isAuthenticated() || !esModoGoogle(enc?.modo) || !votoPendiente || !returnId ||
     votoPendienteProcesado.value ||
     String(returnId) !== String(route.params.id) ||
     !enc || !enc.opciones || enc.opciones.length === 0
@@ -208,14 +245,22 @@ const cancelarVotoPendiente = () => {
           <router-link to="/encuestas" class="btn btn-outline-secondary">
             <ArrowLeft :size="18" aria-hidden="true" /> Volver a encuestas
           </router-link>
-          <button type="button" class="btn btn-outline-primary" @click="handleCompartir">
-            <Share2 :size="18" aria-hidden="true" /> Compartir
-          </button>
+          <div class="detalle-acciones-der">
+            <button v-if="encuesta.es_propietario" type="button" class="btn btn-outline-danger" @click="abrirBorrado">
+              <Trash2 :size="18" aria-hidden="true" /> Eliminar encuesta
+            </button>
+            <button type="button" class="btn btn-outline-primary" @click="handleCompartir">
+              <Share2 :size="18" aria-hidden="true" /> Compartir
+            </button>
+          </div>
         </div>
 
         <article class="detalle-card">
           <header class="detalle-head">
-            <StatusBadge :expired="cerrada" />
+            <div class="detalle-badges">
+              <StatusBadge :expired="cerrada" />
+              <ModoBadge :modo="encuesta.modo" />
+            </div>
             <h1 class="detalle-titulo">{{ encuesta.titulo }}</h1>
             <p v-if="encuesta.descripcion" class="detalle-descripcion">{{ encuesta.descripcion }}</p>
             <p class="detalle-meta">
@@ -251,22 +296,31 @@ const cancelarVotoPendiente = () => {
             </div>
 
             <div v-if="puedeVotar && !gracias" class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <span>{{ logueado ? 'Elegí tu opción y dejá tu voto.' : 'Para votar necesitás ingresar. Te llevamos y volvés a esta encuesta.' }}</span>
+              <span>{{ (!esGoogle || logueado) ? 'Elegí tu opción y dejá tu voto.' : 'Para votar necesitás ingresar. Te llevamos y volvés a esta encuesta.' }}</span>
               <button type="button" class="btn btn-primary" @click="handleVotar">Votar</button>
             </div>
             <p v-else-if="yaVoto && !gracias" class="alert alert-success mb-3" role="status">
               Ya votaste en esta encuesta. Gracias por participar.
+            </p>
+            <p v-else-if="votoNoDisponible" class="alert alert-warning mb-3" role="status">
+              Por ahora no se puede votar en esta encuesta. Podés ver los resultados.
             </p>
             <p v-else-if="cerrada" class="alert alert-warning mb-3" role="status">
               Esta encuesta ya cerró y no se puede votar. Podés ver los resultados finales.
             </p>
 
             <h2 class="detalle-resultados">Resultados</h2>
+            <p v-if="!esGoogle" class="detalle-orientativo"><Info :size="18" aria-hidden="true" />{{ TEXTO_ANON_RESULTADOS }}</p>
 
             <GraficoResultados v-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
               :opciones="encuesta.opciones" />
             <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
+            <p class="detalle-denuncia">
+              <a :href="mailtoDenuncia(encuesta.id_encuesta)">Denunciar esta encuesta</a>
+              <span> · </span>
+              <router-link v-if="!esGoogle" to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
+            </p>
           </div>
         </article>
       </template>
@@ -280,7 +334,18 @@ const cancelarVotoPendiente = () => {
     </CompartirModal>
 
     <VotarModal v-if="showVotarModal && encuesta" :encuesta="encuesta" @close="showVotarModal = false"
-      @voto-exitoso="handleVotoExitoso" />
+      @voto-exitoso="handleVotoExitoso" @refrescar="cargarDatos({ silencioso: true })" />
+
+    <BaseModal v-if="confirmandoBorrado" title="Eliminar encuesta" size="sm" :busy="borrando" @close="confirmandoBorrado = false">
+      <p>Vas a eliminar "{{ encuesta?.titulo }}" junto con sus votos. No se puede deshacer.</p>
+      <div v-if="errorBorrado" class="alert alert-danger mb-0" role="alert">{{ errorBorrado }}</div>
+      <template #footer>
+        <button type="button" class="btn btn-outline-secondary" :disabled="borrando" @click="confirmandoBorrado = false">Cancelar</button>
+        <button type="button" class="btn btn-danger" :disabled="borrando" @click="borrarEncuesta">
+          {{ borrando ? 'Eliminando…' : 'Eliminar' }}
+        </button>
+      </template>
+    </BaseModal>
 
     <ConfirmarVotoModal v-if="showConfirmarVotoModal && opcionPendiente" :opcion="opcionPendiente"
       @confirm="confirmarVotoPendiente" @cancel="cancelarVotoPendiente" />
@@ -293,6 +358,11 @@ const cancelarVotoPendiente = () => {
 .detalle-acciones {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem;
 }
+.detalle-acciones-der { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.detalle-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.detalle-orientativo { display: flex; align-items: center; gap: 0.4rem; color: var(--c-ink-2); margin: -0.5rem 0 1rem; }
+.detalle-denuncia { margin: 1.5rem 0 0; color: var(--c-ink-2); font-size: 0.9375rem; }
+.detalle-denuncia a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .detalle-acciones .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
 .detalle-card {
   background: var(--c-surface);

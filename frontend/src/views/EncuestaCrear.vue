@@ -1,13 +1,16 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Trash2, Loader2 } from 'lucide-vue-next'
+import { Plus, Trash2, Loader2, LogIn } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
-import { isAuthenticated } from '../session/sso'
+import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
+import { mensajeError, codigoError } from '@/utils/errores'
 import { nextColor, isValidHexColor } from '@/utils/helpers'
 
 const MAX_OPCIONES = 10
 const MIN_OPCIONES = 2
+const MAX_DIAS_ANONIMA = 90
+const KEY_BORRADOR = 'encuestas_top_borrador'
 
 const router = useRouter()
 
@@ -23,6 +26,15 @@ const nuevaOpcion = (usados = []) => ({ uid: ++seq, texto_opcion: '', color: nex
 const opciones = ref([])
 opciones.value.push(nuevaOpcion())
 opciones.value.push(nuevaOpcion(opciones.value.map(o => o.color)))
+
+const logueado = ref(isAuthenticated())
+const modo = ref('google') // solo se elige con sesión
+const modoEfectivo = computed(() => (logueado.value && modo.value === 'google') ? 'google' : 'anonima')
+const esAnonima = computed(() => modoEfectivo.value === 'anonima')
+const anonDeshabilitada = ref(false)
+const sesionVencida = ref(false)
+
+const actualizarSesion = () => { logueado.value = isAuthenticated() }
 
 const loading = ref(false)
 const error = ref(null)
@@ -51,7 +63,70 @@ const eliminarOpcion = async (index) => {
 // Fecha mínima: hoy en hora local (no UTC)
 const pad = (n) => String(n).padStart(2, '0')
 const hoy = new Date()
-const minDate = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`
+const aFecha = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const minDate = aFecha(hoy)
+// La encuesta cierra a las 23:59: el último día elegible es el que deja ese cierre dentro de los 90 días
+const limiteAnonima = new Date(hoy.getTime() + MAX_DIAS_ANONIMA * 86400000)
+const ultimoDia = new Date(limiteAnonima.getTime() - 86400000)
+const maxDateAnonima = aFecha(ultimoDia)
+const maxDateTexto = ultimoDia.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
+const maxDate = computed(() => esAnonima.value ? maxDateAnonima : null)
+
+// Borrador en sessionStorage para no perder lo escrito al ir a Google o si vence la sesión
+const guardarBorrador = () => {
+  try {
+    sessionStorage.setItem(KEY_BORRADOR, JSON.stringify({
+      formData: formData.value,
+      opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
+    }))
+  } catch { /* almacenamiento no disponible: se sigue sin borrador */ }
+}
+const borrarBorrador = () => { try { sessionStorage.removeItem(KEY_BORRADOR) } catch { /* nada */ } }
+const restaurarBorrador = () => {
+  try {
+    const raw = sessionStorage.getItem(KEY_BORRADOR)
+    if (!raw) return
+    sessionStorage.removeItem(KEY_BORRADOR)
+    const b = JSON.parse(raw)
+    const f = b?.formData || {}
+    formData.value = {
+      titulo: String(f.titulo || '').slice(0, 200),
+      descripcion: String(f.descripcion || '').slice(0, 1000),
+      fecha_finalizacion: /^\d{4}-\d{2}-\d{2}$/.test(f.fecha_finalizacion) ? f.fecha_finalizacion : ''
+    }
+    if (Array.isArray(b.opciones) && b.opciones.length >= MIN_OPCIONES) {
+      const lista = []
+      b.opciones.slice(0, MAX_OPCIONES).forEach(o => {
+        lista.push({
+          uid: ++seq,
+          texto_opcion: String(o?.texto_opcion || '').slice(0, 200),
+          color: isValidHexColor(o?.color) ? o.color : nextColor(lista.map(x => x.color))
+        })
+      })
+      opciones.value = lista
+    }
+    recuperado.value = true
+  } catch { /* borrador ilegible: se descarta */ }
+}
+const recuperado = ref(false)
+
+const ingresarConGoogle = () => {
+  guardarBorrador()
+  localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva')
+  window.location.href = getSSOLoginUrl()
+}
+
+onMounted(() => {
+  window.addEventListener('app_encuestas_login', actualizarSesion)
+  window.addEventListener('app_encuestas_logout', actualizarSesion)
+  window.addEventListener('storage', actualizarSesion)
+  restaurarBorrador()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('app_encuestas_login', actualizarSesion)
+  window.removeEventListener('app_encuestas_logout', actualizarSesion)
+  window.removeEventListener('storage', actualizarSesion)
+})
 
 const validarFormulario = () => {
   const e = {}
@@ -68,6 +143,8 @@ const validarFormulario = () => {
     const fechaCierre = new Date(f.length === 10 ? `${f}T23:59:00` : f)
     if (isNaN(fechaCierre) || fechaCierre <= new Date()) {
       falla('fecha_finalizacion', 'La fecha de cierre tiene que ser futura.')
+    } else if (esAnonima.value && fechaCierre > new Date(Date.now() + MAX_DIAS_ANONIMA * 86400000)) {
+      falla('fecha_finalizacion', `Sin cuenta, la encuesta puede durar hasta ${MAX_DIAS_ANONIMA} días. Elegí una fecha hasta el ${maxDateTexto}.`)
     }
   }
 
@@ -82,11 +159,9 @@ const validarFormulario = () => {
 
 const handleSubmit = async () => {
   if (loading.value) return
-  if (!isAuthenticated()) {
-    localStorage.setItem('encuestas_top_return_url', '/encuestas/nueva')
-    router.push('/registro-requerido')
-    return
-  }
+  actualizarSesion()
+  anonDeshabilitada.value = false
+  sesionVencida.value = false
 
   const orden = validarFormulario()
   if (orden.length) {
@@ -108,13 +183,23 @@ const handleSubmit = async () => {
       titulo: formData.value.titulo,
       descripcion: formData.value.descripcion,
       fecha_finalizacion: fechaFinalizacion,
+      modo: modoEfectivo.value,
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }
 
-    const result = await encuestasService.crearEncuesta(payload)
+    const result = await encuestasService.crearEncuesta(payload, { anonimo: esAnonima.value })
+    borrarBorrador()
     router.push(`/encuestas/${result.data.id_encuesta}`)
   } catch (err) {
-    error.value = err.response?.data?.error || 'No pudimos crear la encuesta. Probá de nuevo en un rato.'
+    const codigo = codigoError(err)
+    anonDeshabilitada.value = codigo === 'ANON_DISABLED'
+    sesionVencida.value = err?.response?.status === 401
+    if (sesionVencida.value) {
+      guardarBorrador()
+      error.value = 'Tu sesión de Google venció. Lo que escribiste queda guardado: podés ingresar de nuevo o crear la encuesta sin cuenta.'
+    } else {
+      error.value = mensajeError(err, 'No pudimos crear la encuesta. Probá de nuevo en un rato.')
+    }
     console.error('Error creando encuesta:', err)
     await nextTick()
     document.getElementById('error-general')?.focus()
@@ -144,7 +229,31 @@ const handleCancelar = () => {
           role="alert"
           tabindex="-1"
         >
-          {{ error }}
+          <p class="mb-0">{{ error }}</p>
+          <button v-if="anonDeshabilitada || sesionVencida" type="button" class="btn btn-outline-primary btn-sm mt-2" @click="ingresarConGoogle">
+            <LogIn :size="16" aria-hidden="true" /> {{ anonDeshabilitada ? 'Ingresar con Google para crearla' : 'Ingresar con Google' }}
+          </button>
+        </div>
+
+        <div v-if="recuperado" class="alert alert-info" role="status">Recuperamos lo que habías escrito.</div>
+
+        <fieldset v-if="logueado" class="mb-4 modo">
+          <legend class="form-label">Tipo de encuesta</legend>
+          <label class="modo-opcion" :class="{ 'is-selected': modo === 'google' }">
+            <input v-model="modo" type="radio" name="modo" value="google" class="modo-radio">
+            <span><strong>Con Google</strong><span class="modo-texto">Para votar hace falta ingresar con una cuenta de Google.</span></span>
+          </label>
+          <label class="modo-opcion" :class="{ 'is-selected': modo === 'anonima' }">
+            <input v-model="modo" type="radio" name="modo" value="anonima" class="modo-radio">
+            <span><strong>Sin cuenta</strong><span class="modo-texto">Cualquiera puede votar sin ingresar. Los resultados son orientativos y la encuesta dura hasta {{ MAX_DIAS_ANONIMA }} días. Vas a poder administrarla solo desde este navegador.</span></span>
+          </label>
+        </fieldset>
+        <div v-else class="alert alert-info mb-4" role="note">
+          <p class="mb-2">No necesitás cuenta. Vas a poder administrarla solo desde este navegador. Los resultados de las encuestas sin cuenta son orientativos y duran hasta {{ MAX_DIAS_ANONIMA }} días.</p>
+          <button type="button" class="btn btn-outline-primary btn-sm" @click="ingresarConGoogle">
+            <LogIn :size="16" aria-hidden="true" /> Ingresar con Google
+          </button>
+          <span class="form-text ms-2">Conservamos lo que escribiste.</span>
         </div>
 
         <div class="mb-4">
@@ -192,9 +301,10 @@ const handleCancelar = () => {
             :aria-invalid="errors.fecha_finalizacion ? 'true' : null"
             :aria-describedby="errors.fecha_finalizacion ? 'fecha-error' : 'fecha-ayuda'"
             :min="minDate"
+            :max="maxDate"
             required
           >
-          <div id="fecha-ayuda" class="form-text">La encuesta cierra a las 23:59 de ese día.</div>
+          <div id="fecha-ayuda" class="form-text">La encuesta cierra a las 23:59 de ese día.<template v-if="esAnonima"> Sin cuenta, podés elegir hasta el {{ maxDateTexto }}.</template></div>
           <div v-if="errors.fecha_finalizacion" id="fecha-error" class="invalid-feedback d-block">{{ errors.fecha_finalizacion }}</div>
         </div>
 
@@ -292,6 +402,13 @@ const handleCancelar = () => {
 .crear-head p { color: var(--c-ink-2); margin: 0; }
 .crear-form { padding: 1.5rem; }
 .fecha { max-width: 220px; }
+.modo { border: 0; padding: 0; min-width: 0; display: grid; gap: 0.5rem; }
+.modo legend { float: none; font-size: 1rem; width: auto; margin-bottom: 0.25rem; }
+.modo-opcion { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 44px; padding: 0.75rem; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); cursor: pointer; }
+.modo-opcion.is-selected { border-color: var(--c-primary); background: var(--c-accent-soft); }
+.modo-opcion:has(.modo-radio:focus-visible) { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.modo-radio { flex: none; width: 1.15rem; height: 1.15rem; margin: 0.2rem 0 0; accent-color: var(--c-primary); }
+.modo-texto { display: block; color: var(--c-ink-2); font-size: 0.9375rem; }
 .opciones { border: 0; padding: 0; min-width: 0; }
 .opciones legend { float: none; font-size: 1rem; width: auto; margin-bottom: 0.25rem; }
 .opciones-lista { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.75rem; }

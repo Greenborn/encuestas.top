@@ -1,7 +1,52 @@
 const db = require('../database/connection');
 const { body, validationResult } = require('express-validator');
+const Usuario = require('../models/Usuario');
+const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
+  responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
+const { responderFalloSesion } = require('../auth/propiedad');
 
 class VotosController {
+
+  /**
+   * Middleware previo a votar: carga la encuesta y resuelve quién vota según su modo.
+   * - 'google': exige cuenta (si no, 401 con el mismo formato que authSesion).
+   * - 'anonima': identidad anónima aunque haya sesión (403 ANON_DISABLED / ANON_REQUIRED).
+   */
+  static async prepararVoto(req, res, next) {
+    try {
+      const encuesta = await db('encuesta').where('id_encuesta', req.params.id).first();
+      if (!encuesta) {
+        return res.status(404).json({
+          success: false,
+          message: 'Encuesta no encontrada',
+          error: 'POLL_NOT_FOUND'
+        });
+      }
+      req.encuesta = encuesta;
+
+      if (encuesta.modo === 'anonima') {
+        if (!anonHabilitado()) return responderAnonDeshabilitado(res);
+        if (!exigirAnon(req, res)) return;
+        // Identidad que escribe: la cookie si es válida; si no, la cabecera. Se revisan todas las válidas.
+        req.votante = {
+          id_usuario: idUsuarioAnonimo(identidadEscritura(req).id),
+          revisar: idsAnonimos(req),
+          tipo: 'anonimo'
+        };
+      } else {
+        if (!req.user) return responderFalloSesion(req, res);
+        req.votante = { id_usuario: String(req.user.id), revisar: [String(req.user.id)], tipo: 'sso' };
+      }
+      next();
+    } catch (error) {
+      console.error('Error al preparar voto:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Error interno del servidor',
+        error: 'INTERNAL_SERVER_ERROR'
+      });
+    }
+  }
 
   /**
    * Votar por una opción en una encuesta
@@ -20,20 +65,8 @@ class VotosController {
 
       const { id } = req.params;
       const { id_opcion } = req.body;
-      const userId = req.user.id;
-
-      // Verificar que la encuesta existe
-      const encuesta = await db('encuesta')
-        .where('id_encuesta', id)
-        .first();
-
-      if (!encuesta) {
-        return res.status(404).json({
-          success: false,
-          message: 'Encuesta no encontrada',
-          error: 'POLL_NOT_FOUND'
-        });
-      }
+      const encuesta = req.encuesta;
+      const votante = req.votante;
 
       // Verificar que la encuesta no haya finalizado
       if (encuesta.fecha_finalizacion && new Date(encuesta.fecha_finalizacion) <= new Date()) {
@@ -60,15 +93,50 @@ class VotosController {
         });
       }
 
-      // Verificar que el usuario no haya votado ya en esta encuesta
-      const votoExistente = await db('voto_encuesta')
-        .where({
-          id_encuesta: id,
-          id_usuario: userId
-        })
-        .first();
+      // Revisión de todas las identidades y alta del voto de forma atómica: se bloquea la fila de la
+      // encuesta (SELECT ... FOR UPDATE), así dos pedidos con ids distintos de una misma persona
+      // no pueden pasar a la vez. El índice único (id_encuesta, id_usuario) queda como respaldo.
+      const trx = await db.transaction();
+      let resultado;
+      try {
+        const bloqueada = await trx('encuesta').where('id_encuesta', id).forUpdate().first();
+        if (!bloqueada) {
+          resultado = 'POLL_NOT_FOUND';
+        } else {
+          const previo = await trx('voto_encuesta')
+            .where('id_encuesta', id)
+            .whereIn('id_usuario', votante.revisar)
+            .first();
+          if (previo) {
+            resultado = 'ALREADY_VOTED';
+          } else {
+            if (votante.tipo === 'anonimo') await Usuario.crearAnonimo(votante.id_usuario, trx);
+            await trx('voto_encuesta').insert({
+              id_opcion,
+              id_encuesta: id,
+              id_usuario: votante.id_usuario
+            });
+            resultado = 'OK';
+          }
+        }
+        await trx.commit();
+      } catch (error) {
+        await trx.rollback();
+        if (error && error.code === 'ER_DUP_ENTRY') {
+          resultado = 'ALREADY_VOTED';
+        } else {
+          throw error;
+        }
+      }
 
-      if (votoExistente) {
+      if (resultado === 'POLL_NOT_FOUND') {
+        return res.status(404).json({
+          success: false,
+          message: 'Encuesta no encontrada',
+          error: 'POLL_NOT_FOUND'
+        });
+      }
+      if (resultado === 'ALREADY_VOTED') {
         return res.status(400).json({
           success: false,
           message: 'Ya has votado en esta encuesta',
@@ -76,36 +144,33 @@ class VotosController {
         });
       }
 
-      // Registrar el voto
-      await db('voto_encuesta').insert({
-        id_opcion,
-        id_encuesta: id,
-        id_usuario: userId
-      });
-
-      // Actualizar resultado preliminar
+      // Voto guardado: lo que sigue no debe hacerlo fallar
       await VotosController.actualizarResultadoPreliminar(id);
 
-      // Generar gráfico actualizado y guardarlo como imagen
-      const opcionesGrafico = await db('opcion_encuesta')
-        .select(
-          'opcion_encuesta.id_opcion',
-          'opcion_encuesta.texto_opcion',
-          'opcion_encuesta.color',
-          db.raw('COUNT(voto_encuesta.id) as votos')
-        )
-        .leftJoin('voto_encuesta', 'opcion_encuesta.id_opcion', 'voto_encuesta.id_opcion')
-        .where('opcion_encuesta.id_encuesta', id)
-        .groupBy('opcion_encuesta.id_opcion');
+      try {
+        // Generar gráfico actualizado y guardarlo como imagen
+        const opcionesGrafico = await db('opcion_encuesta')
+          .select(
+            'opcion_encuesta.id_opcion',
+            'opcion_encuesta.texto_opcion',
+            'opcion_encuesta.color',
+            db.raw('COUNT(voto_encuesta.id) as votos')
+          )
+          .leftJoin('voto_encuesta', 'opcion_encuesta.id_opcion', 'voto_encuesta.id_opcion')
+          .where('opcion_encuesta.id_encuesta', id)
+          .groupBy('opcion_encuesta.id_opcion');
 
-      const { generarGraficoResultados } = require('../utils/graficos');
-      const fs = require('fs');
-      const path = require('path');
-      const buffer = await generarGraficoResultados({ opciones: opcionesGrafico, tipo: 'pie', width: 600, height: 400 });
-      const outputDir = path.join(__dirname, '../../public/graficos');
-      if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
-      const outputPath = path.join(outputDir, `grafico_encuesta_${id}.png`);
-      fs.writeFileSync(outputPath, buffer);
+        const { generarGraficoResultados } = require('../utils/graficos');
+        const fs = require('fs');
+        const path = require('path');
+        const buffer = await generarGraficoResultados({ opciones: opcionesGrafico, tipo: 'pie', width: 600, height: 400 });
+        const outputDir = path.join(__dirname, '../../public/graficos');
+        if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
+        const outputPath = path.join(outputDir, `grafico_encuesta_${id}.png`);
+        fs.writeFileSync(outputPath, buffer);
+      } catch (errorGrafico) {
+        console.error('Error al generar el gráfico de la encuesta (el voto ya fue registrado):', errorGrafico.message);
+      }
 
       // Obtener información actualizada de la opción votada
       const opcionActualizada = await db('opcion_encuesta')
@@ -287,7 +352,7 @@ class VotosController {
       res.json({
         success: true,
         data: {
-          votos,
+          votos: votos.map(({ id_usuario, ...resto }) => resto),
           pagination: {
             page: parseInt(page),
             limit: parseInt(limit),

@@ -7,6 +7,8 @@ import LoadingState from '@/components/ui/LoadingState.vue'
 import ConfirmarVotoModal from './ConfirmarVotoModal.vue'
 import encuestasService from '@/services/encuestasService'
 import { isAuthenticated } from '@/session/sso'
+import { esModoGoogle, TEXTO_ANON_VOTAR } from '@/utils/helpers'
+import { mensajeError, codigoError } from '@/utils/errores'
 
 const props = defineProps({
   encuesta: {
@@ -15,15 +17,10 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['close', 'voto-exitoso'])
+const emit = defineEmits(['close', 'voto-exitoso', 'refrescar'])
 
-const MENSAJES = {
-  ALREADY_VOTED: 'Ya votaste en esta encuesta.',
-  POLL_FINISHED: 'Esta encuesta ya finalizó, no se puede votar.',
-  POLL_NOT_FOUND: 'No encontramos esta encuesta.',
-  OPTION_NOT_FOUND: 'Esa opción ya no está disponible. Elegí otra.'
-}
-const DEFINITIVOS = ['ALREADY_VOTED', 'POLL_FINISHED', 'POLL_NOT_FOUND']
+const DEFINITIVOS = ['ALREADY_VOTED', 'POLL_FINISHED', 'POLL_NOT_FOUND', 'ANON_DISABLED', 'ANON_STORAGE_BLOCKED']
+const esGoogle = computed(() => esModoGoogle(props.encuesta.modo))
 
 const opciones = ref([])
 const opcionSeleccionada = ref(null)
@@ -54,7 +51,8 @@ const handleVotar = () => {
   if (!opcionSeleccionada.value || loading.value || rechazoDefinitivo.value) return
   errorVoto.value = null
   // Sin sesión: guardar voto pendiente y pasar por el login
-  if (!isAuthenticated()) {
+  // El voto pendiente tras el login existe solo para encuestas con Google
+  if (esGoogle.value && !isAuthenticated()) {
     localStorage.setItem('encuestas_top_voto_pendiente', JSON.stringify({
       id_encuesta: props.encuesta.id_encuesta,
       id_opcion: opcionSeleccionada.value
@@ -75,13 +73,15 @@ const confirmarVoto = async () => {
   try {
     await encuestasService.votar(props.encuesta.id_encuesta, {
       id_opcion: opcionSeleccionada.value
-    })
-    localStorage.removeItem('encuestas_top_voto_pendiente')
+    }, { anonimo: !esGoogle.value })
+    // localStorage puede estar bloqueado: el voto ya se registró, no debe mostrarse como error
+    try { localStorage.removeItem('encuestas_top_voto_pendiente') } catch { /* sin almacenamiento */ }
     emit('voto-exitoso')
   } catch (err) {
-    const codigo = err.response?.data?.error
-    errorVoto.value = MENSAJES[codigo] || 'No pudimos registrar tu voto. Intentá de nuevo en un momento.'
+    const codigo = codigoError(err)
+    errorVoto.value = mensajeError(err, 'No pudimos registrar tu voto. Intentá de nuevo en un momento.')
     rechazoDefinitivo.value = DEFINITIVOS.includes(codigo)
+    if (codigo === 'ALREADY_VOTED' || codigo === 'POLL_FINISHED') emit('refrescar')
     if (codigo === 'OPTION_NOT_FOUND') {
       opcionSeleccionada.value = null
       cargarOpciones()
@@ -102,6 +102,8 @@ onMounted(cargarOpciones)
 <template>
   <BaseModal :title="`Votar: ${encuesta.titulo}`" :busy="loading" @close="emit('close')">
     <p v-if="encuesta.descripcion" class="vm-descripcion">{{ encuesta.descripcion }}</p>
+
+    <p v-if="!esGoogle" class="vm-aviso">{{ TEXTO_ANON_VOTAR }}</p>
 
     <LoadingState v-if="loadingOpciones" text="Cargando opciones" />
 
@@ -160,6 +162,7 @@ onMounted(cargarOpciones)
 
 <style scoped>
 .vm-descripcion { color: var(--c-ink-2); margin-bottom: 1rem; overflow-wrap: anywhere; }
+.vm-aviso { color: var(--c-ink-2); font-size: 0.9375rem; margin-bottom: 1rem; }
 .vm-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .vm-legend { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; padding: 0; float: none; width: auto; }
 .vm-opcion {

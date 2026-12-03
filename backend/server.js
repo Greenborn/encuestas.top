@@ -1,11 +1,15 @@
-const app = require('./src/app');
 require('dotenv').config();
+const app = require('./src/app');
+const { validarConfiguracion } = require('./src/auth/anonimo');
 
 const PORT = process.env.PORT || 3001;
 
 // Función para iniciar el servidor
 const startServer = async () => {
   try {
+    // ANON_SECRET obligatorio (mínimo 32 caracteres): sin él no se firman identidades anónimas
+    validarConfiguracion();
+
     // Verificar conexión a la base de datos
     const db = require('./src/database/connection');
     await db.raw('SELECT 1');
