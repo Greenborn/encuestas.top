@@ -55,6 +55,8 @@ SSH_USER="$(cfg ssh.user)"
 SSH_PASS="$(cfg ssh.password)"
 SSH_KEY="$(cfg ssh.identity_file)"
 REMOTE_PATH="$(cfg remote.path)"
+# Opcional: usuario del servidor que es dueño de la app y de sus procesos pm2.
+RUN_AS="$(cfg remote.run_as)"
 BRANCH="$(cfg git.branch)"
 PM2_PROCS="$(cfg pm2.processes)"
 
@@ -166,6 +168,8 @@ echo "-> Remoto OK"
 '
 
 log "Ejecutando despliegue remoto"
-printf '%s\n' "$REMOTE_SCRIPT" | run_ssh bash -s -- "$REMOTE_PATH" "$BRANCH" $PM2_PROCS
+REMOTE_CMD="bash -s --"
+[[ -n "$RUN_AS" ]] && REMOTE_CMD="runuser -u $RUN_AS -- env HOME=/home/$RUN_AS bash -s --"
+printf '%s\n' "$REMOTE_SCRIPT" | run_ssh $REMOTE_CMD "$REMOTE_PATH" "$BRANCH" $PM2_PROCS
 
 log "Despliegue v$NEW_VERSION finalizado"
