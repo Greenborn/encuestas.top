@@ -5,6 +5,7 @@ const POR_CODIGO = {
   ANON_DISABLED: 'Las encuestas sin cuenta no están disponibles por ahora.',
   ANON_REQUIRED: 'No pudimos validar tu navegador. Recargá la página y probá de nuevo.',
   ANON_BAD_RESPONSE: 'No pudimos validar tu navegador. Probá de nuevo en unos instantes.',
+  INVITATION_INVALID: 'Este enlace de invitación no es válido para esta encuesta.',
   INVALID_MODE: 'El tipo de encuesta elegido no es válido. Elegí otra opción.',
   ALREADY_VOTED: 'Ya votaste en esta encuesta.',
   POLL_FINISHED: 'Esta encuesta ya finalizó, no se puede votar.',

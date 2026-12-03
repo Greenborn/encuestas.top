@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const Usuario = require('../models/Usuario');
 const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
   responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
+const { esCodigoValido, idVotanteInvitacion } = require('../auth/invitacion');
 const { responderFalloSesion } = require('../auth/propiedad');
 
 class VotosController {
@@ -33,6 +34,23 @@ class VotosController {
           revisar: idsAnonimos(req),
           tipo: 'anonimo'
         };
+      } else if (encuesta.modo === 'invitacion') {
+        // La credencial es el código del enlace; además se pide cuenta si la encuesta lo exige
+        if (encuesta.requiere_google && !req.user) return responderFalloSesion(req, res);
+        const codigo = req.body ? req.body.invitacion : undefined;
+        const invitacion = esCodigoValido(codigo)
+          ? await db('invitacion').where({ id_encuesta: encuesta.id_encuesta, codigo }).first()
+          : null;
+        if (!invitacion) {
+          return res.status(403).json({
+            success: false,
+            message: 'Esta encuesta requiere un enlace de invitación válido',
+            error: 'INVITATION_INVALID'
+          });
+        }
+        const id = idVotanteInvitacion(codigo);
+        req.votante = { id_usuario: id, revisar: [id], tipo: 'invitado', codigo,
+          cuenta: encuesta.requiere_google ? String(req.user.id) : null };
       } else {
         if (!req.user) return responderFalloSesion(req, res);
         req.votante = { id_usuario: String(req.user.id), revisar: [String(req.user.id)], tipo: 'sso' };
@@ -110,12 +128,14 @@ class VotosController {
           if (previo) {
             resultado = 'ALREADY_VOTED';
           } else {
-            if (votante.tipo === 'anonimo') await Usuario.crearAnonimo(votante.id_usuario, trx);
+            if (votante.tipo !== 'sso') await Usuario.crearAnonimo(votante.id_usuario, trx);
             await trx('voto_encuesta').insert({
               id_opcion,
               id_encuesta: id,
               id_usuario: votante.id_usuario
             });
+            // Índice único (encuesta, usado_por): si la cuenta ya votó, ER_DUP_ENTRY revierte todo
+            if (votante.cuenta) await trx('invitacion').where({ codigo: votante.codigo }).update({ usado_por: votante.cuenta });
             resultado = 'OK';
           }
         }

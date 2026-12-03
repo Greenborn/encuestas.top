@@ -29,7 +29,8 @@ const votingLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   // Lo anónimo se limita en anonLimiters.js; este límite sigue igual para encuestas google
-  skip: (req) => !!req.encuesta && req.encuesta.modo === 'anonima',
+  // Por invitación no aplica: cada código vota una sola vez y muchos invitados pueden compartir IP
+  skip: (req) => !!req.encuesta && req.encuesta.modo !== 'google',
   // Usar IP + user ID para el rate limiting si está disponible
   keyGenerator: (req) => {
     const userId = req.user?.id || 'anonymous';
@@ -49,7 +50,7 @@ const createPollLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   // Las encuestas anónimas se limitan en anonLimiters.js (por IP)
-  skip: (req) => req.modoEncuesta === 'anonima',
+  skip: (req) => req.modoEncuesta === 'anonima' || (req.modoEncuesta === 'invitacion' && !req.user),
   keyGenerator: (req) => {
     const userId = req.user?.id || req.ip;
     return `create-poll-${userId}`;

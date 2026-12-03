@@ -3,8 +3,8 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert, Trash2, Info } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
-import { isAuthenticated } from '../session/sso'
-import { isExpired, formatDateShort, textoCierre, esModoGoogle, TEXTO_ANON_RESULTADOS } from '@/utils/helpers'
+import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
+import { esModoInvitacion, isExpired, formatDateShort, textoCierre, esModoGoogle, TEXTO_ANON_RESULTADOS } from '@/utils/helpers'
 import { mensajeError } from '@/utils/errores'
 import { mailtoDenuncia } from '@/utils/contacto'
 import GraficoResultados from '@/components/GraficoResultados.vue'
@@ -47,6 +47,14 @@ let cargaSeq = 0
 const cerrada = computed(() => !!encuesta.value && isExpired(encuesta.value.fecha_finalizacion))
 const logueado = computed(() => isAuthenticated())
 const esGoogle = computed(() => !encuesta.value || esModoGoogle(encuesta.value.modo))
+const porInvitacion = computed(() => esModoInvitacion(encuesta.value?.modo))
+const invitacion = computed(() => String(route.query.invitacion || ''))
+const faltaGoogle = computed(() => porInvitacion.value && !!encuesta.value?.requiere_google && !!invitacion.value && !logueado.value && !cerrada.value)
+const ingresarParaVotar = () => {
+  // Se vuelve al mismo enlace, con su código, después del login
+  localStorage.setItem('encuestas_top_return_url', route.fullPath)
+  window.location.href = getSSOLoginUrl()
+}
 // Con Google se conserva el comportamiento de siempre; sin cuenta manda lo que calcula el servidor
 const puedeVotar = computed(() => {
   if (!encuesta.value || cerrada.value) return false
@@ -83,7 +91,7 @@ const cargarDatos = async ({ silencioso = false } = {}) => {
   if (!silencioso) loading.value = true
   error.value = null
   try {
-    const res = await encuestasService.getEncuesta(id)
+    const res = await encuestasService.getEncuesta(id, { invitacion: invitacion.value })
     if (seq !== cargaSeq) return
     encuesta.value = res.data
   } catch (err) {
@@ -129,6 +137,8 @@ const handleCompartir = () => { showCompartirModal.value = true }
 onMounted(cargarDatos)
 
 onBeforeUnmount(() => { cargaSeq++ })
+
+watch(() => route.query.invitacion, () => { if (route.params.id) { resetEstado(); cargarDatos() } })
 
 // Al cambiar de /encuestas/1 a /encuestas/2 el componente se reutiliza
 watch(() => route.params.id, (nuevo, viejo) => {
@@ -246,6 +256,9 @@ const cancelarVotoPendiente = () => {
             <ArrowLeft :size="18" aria-hidden="true" /> Volver a encuestas
           </router-link>
           <div class="detalle-acciones-der">
+            <router-link v-if="porInvitacion && encuesta.es_propietario" :to="`/encuestas/${encuesta.id_encuesta}/invitaciones`" class="btn btn-primary">
+              Ver invitaciones
+            </router-link>
             <button v-if="encuesta.es_propietario" type="button" class="btn btn-outline-danger" @click="abrirBorrado">
               <Trash2 :size="18" aria-hidden="true" /> Eliminar encuesta
             </button>
@@ -302,15 +315,19 @@ const cancelarVotoPendiente = () => {
             <p v-else-if="yaVoto && !gracias" class="alert alert-success mb-3" role="status">
               Ya votaste en esta encuesta. Gracias por participar.
             </p>
+            <div v-else-if="faltaGoogle" class="alert alert-warning mb-3" role="status">
+              <p class="mb-2">Esta invitación requiere ingresar con Google para votar.</p>
+              <button type="button" class="btn btn-primary" @click="ingresarParaVotar">Ingresar con Google</button>
+            </div>
             <p v-else-if="votoNoDisponible" class="alert alert-warning mb-3" role="status">
-              Por ahora no se puede votar en esta encuesta. Podés ver los resultados.
+              {{ porInvitacion ? 'Para votar necesitás un enlace de invitación válido. Podés ver los resultados.' : 'Por ahora no se puede votar en esta encuesta. Podés ver los resultados.' }}
             </p>
             <p v-else-if="cerrada" class="alert alert-warning mb-3" role="status">
               Esta encuesta ya cerró y no se puede votar. Podés ver los resultados finales.
             </p>
 
             <h2 class="detalle-resultados">Resultados</h2>
-            <p v-if="!esGoogle" class="detalle-orientativo"><Info :size="18" aria-hidden="true" />{{ TEXTO_ANON_RESULTADOS }}</p>
+            <p v-if="!esGoogle && !porInvitacion" class="detalle-orientativo"><Info :size="18" aria-hidden="true" />{{ TEXTO_ANON_RESULTADOS }}</p>
 
             <GraficoResultados v-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
               :opciones="encuesta.opciones" />
@@ -319,7 +336,7 @@ const cancelarVotoPendiente = () => {
             <p class="detalle-denuncia">
               <a :href="mailtoDenuncia(encuesta.id_encuesta)">Denunciar esta encuesta</a>
               <span> · </span>
-              <router-link v-if="!esGoogle" to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
+              <router-link v-if="!esGoogle && !porInvitacion" to="/privacidad-encuestas">Privacidad en encuestas sin cuenta</router-link>
             </p>
           </div>
         </article>
@@ -333,7 +350,7 @@ const cancelarVotoPendiente = () => {
       </template>
     </CompartirModal>
 
-    <VotarModal v-if="showVotarModal && encuesta" :encuesta="encuesta" @close="showVotarModal = false"
+    <VotarModal v-if="showVotarModal && encuesta" :encuesta="encuesta" :invitacion="invitacion" @close="showVotarModal = false"
       @voto-exitoso="handleVotoExitoso" @refrescar="cargarDatos({ silencioso: true })" />
 
     <BaseModal v-if="confirmandoBorrado" title="Eliminar encuesta" size="sm" :busy="borrando" @close="confirmandoBorrado = false">

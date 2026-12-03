@@ -28,9 +28,12 @@ opciones.value.push(nuevaOpcion())
 opciones.value.push(nuevaOpcion(opciones.value.map(o => o.color)))
 
 const logueado = ref(isAuthenticated())
-const modo = ref('google') // solo se elige con sesión
-const modoEfectivo = computed(() => (logueado.value && modo.value === 'google') ? 'google' : 'anonima')
-const esAnonima = computed(() => modoEfectivo.value === 'anonima')
+const modo = ref('google') // 'google' solo vale con sesión
+const modoEfectivo = computed(() => (modo.value === 'google' && !logueado.value) ? 'anonima' : modo.value)
+const esInvitacion = computed(() => modoEfectivo.value === 'invitacion')
+const sinCuenta = computed(() => modoEfectivo.value === 'anonima' || (esInvitacion.value && !logueado.value))
+const cantidadInvitaciones = ref(10)
+const requiereGoogle = ref(false)
 const anonDeshabilitada = ref(false)
 const sesionVencida = ref(false)
 
@@ -70,13 +73,16 @@ const limiteAnonima = new Date(hoy.getTime() + MAX_DIAS_ANONIMA * 86400000)
 const ultimoDia = new Date(limiteAnonima.getTime() - 86400000)
 const maxDateAnonima = aFecha(ultimoDia)
 const maxDateTexto = ultimoDia.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
-const maxDate = computed(() => esAnonima.value ? maxDateAnonima : null)
+const maxDate = computed(() => sinCuenta.value ? maxDateAnonima : null)
 
 // Borrador en sessionStorage para no perder lo escrito al ir a Google o si vence la sesión
 const guardarBorrador = () => {
   try {
     sessionStorage.setItem(KEY_BORRADOR, JSON.stringify({
       formData: formData.value,
+      modo: modo.value,
+      cantidad: cantidadInvitaciones.value,
+      requiereGoogle: requiereGoogle.value,
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }))
   } catch { /* almacenamiento no disponible: se sigue sin borrador */ }
@@ -105,6 +111,9 @@ const restaurarBorrador = () => {
       })
       opciones.value = lista
     }
+    if (['google', 'anonima', 'invitacion'].includes(b.modo)) modo.value = b.modo
+    if (Number.isInteger(b.cantidad)) cantidadInvitaciones.value = b.cantidad
+    requiereGoogle.value = b.requiereGoogle === true
     recuperado.value = true
   } catch { /* borrador ilegible: se descarta */ }
 }
@@ -143,9 +152,14 @@ const validarFormulario = () => {
     const fechaCierre = new Date(f.length === 10 ? `${f}T23:59:00` : f)
     if (isNaN(fechaCierre) || fechaCierre <= new Date()) {
       falla('fecha_finalizacion', 'La fecha de cierre tiene que ser futura.')
-    } else if (esAnonima.value && fechaCierre > new Date(Date.now() + MAX_DIAS_ANONIMA * 86400000)) {
+    } else if (sinCuenta.value && fechaCierre > new Date(Date.now() + MAX_DIAS_ANONIMA * 86400000)) {
       falla('fecha_finalizacion', `Sin cuenta, la encuesta puede durar hasta ${MAX_DIAS_ANONIMA} días. Elegí una fecha hasta el ${maxDateTexto}.`)
     }
+  }
+
+  const n = cantidadInvitaciones.value
+  if (esInvitacion.value && !(Number.isInteger(n) && n >= 2 && n <= 500)) {
+    falla('cantidad_invitaciones', 'Indicá entre 2 y 500 invitaciones.')
   }
 
   opciones.value.forEach((o, i) => {
@@ -184,12 +198,13 @@ const handleSubmit = async () => {
       descripcion: formData.value.descripcion,
       fecha_finalizacion: fechaFinalizacion,
       modo: modoEfectivo.value,
+      ...(esInvitacion.value ? { cantidad_invitaciones: cantidadInvitaciones.value, requiere_google: requiereGoogle.value } : {}),
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }
 
-    const result = await encuestasService.crearEncuesta(payload, { anonimo: esAnonima.value })
+    const result = await encuestasService.crearEncuesta(payload, { anonimo: sinCuenta.value })
     borrarBorrador()
-    router.push(`/encuestas/${result.data.id_encuesta}`)
+    router.push(`/encuestas/${result.data.id_encuesta}${esInvitacion.value ? '/invitaciones' : ''}`)
   } catch (err) {
     const codigo = codigoError(err)
     anonDeshabilitada.value = codigo === 'ANON_DISABLED'
@@ -237,18 +252,33 @@ const handleCancelar = () => {
 
         <div v-if="recuperado" class="alert alert-info" role="status">Recuperamos lo que habías escrito.</div>
 
-        <fieldset v-if="logueado" class="mb-4 modo">
+        <fieldset class="mb-4 modo">
           <legend class="form-label">Tipo de encuesta</legend>
-          <label class="modo-opcion" :class="{ 'is-selected': modo === 'google' }">
+          <label v-if="logueado" class="modo-opcion" :class="{ 'is-selected': modo === 'google' }">
             <input v-model="modo" type="radio" name="modo" value="google" class="modo-radio">
             <span><strong>Con Google</strong><span class="modo-texto">Para votar hace falta ingresar con una cuenta de Google.</span></span>
           </label>
-          <label class="modo-opcion" :class="{ 'is-selected': modo === 'anonima' }">
-            <input v-model="modo" type="radio" name="modo" value="anonima" class="modo-radio">
+          <label class="modo-opcion" :class="{ 'is-selected': modoEfectivo === 'anonima' }">
+            <input :checked="modoEfectivo === 'anonima'" type="radio" name="modo" value="anonima" class="modo-radio" @change="modo = 'anonima'">
             <span><strong>Sin cuenta</strong><span class="modo-texto">Cualquiera puede votar sin ingresar. Los resultados son orientativos y la encuesta dura hasta {{ MAX_DIAS_ANONIMA }} días. Vas a poder administrarla solo desde este navegador.</span></span>
           </label>
+          <label class="modo-opcion" :class="{ 'is-selected': modo === 'invitacion' }">
+            <input v-model="modo" type="radio" name="modo" value="invitacion" class="modo-radio">
+            <span><strong>Por invitación</strong><span class="modo-texto">Cantidad limitada de votos: cada enlace permite votar una sola vez.</span></span>
+          </label>
         </fieldset>
-        <div v-else class="alert alert-info mb-4" role="note">
+
+        <div v-if="esInvitacion" class="mb-4">
+          <label for="cantidad_invitaciones" class="form-label">Cantidad de invitaciones (votos)</label>
+          <input id="cantidad_invitaciones" v-model.number="cantidadInvitaciones" type="number" min="2" max="500" step="1"
+            class="form-control fecha" :class="{ 'is-invalid': errors.cantidad_invitaciones }">
+          <div v-if="errors.cantidad_invitaciones" class="invalid-feedback d-block">{{ errors.cantidad_invitaciones }}</div>
+          <div class="form-check mt-3">
+            <input id="requiere_google" v-model="requiereGoogle" type="checkbox" class="form-check-input">
+            <label for="requiere_google" class="form-check-label">Pedir además ingreso con Google (un voto por cuenta)</label>
+          </div>
+        </div>
+        <div v-if="!logueado" class="alert alert-info mb-4" role="note">
           <p class="mb-2">No necesitás cuenta. Vas a poder administrarla solo desde este navegador. Los resultados de las encuestas sin cuenta son orientativos y duran hasta {{ MAX_DIAS_ANONIMA }} días.</p>
           <button type="button" class="btn btn-outline-primary btn-sm" @click="ingresarConGoogle">
             <LogIn :size="16" aria-hidden="true" /> Ingresar con Google
@@ -304,7 +334,7 @@ const handleCancelar = () => {
             :max="maxDate"
             required
           >
-          <div id="fecha-ayuda" class="form-text">La encuesta cierra a las 23:59 de ese día.<template v-if="esAnonima"> Sin cuenta, podés elegir hasta el {{ maxDateTexto }}.</template></div>
+          <div id="fecha-ayuda" class="form-text">La encuesta cierra a las 23:59 de ese día.<template v-if="sinCuenta"> Sin cuenta, podés elegir hasta el {{ maxDateTexto }}.</template></div>
           <div v-if="errors.fecha_finalizacion" id="fecha-error" class="invalid-feedback d-block">{{ errors.fecha_finalizacion }}</div>
         </div>
 

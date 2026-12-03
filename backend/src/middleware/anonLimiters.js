@@ -68,7 +68,7 @@ function crearLimitador({ codigo, mensaje, limite, clave, skip }) {
   });
 }
 
-const soloAnonimaCrear = (req) => req.modoEncuesta !== 'anonima';
+const soloAnonimaCrear = (req) => !(req.modoEncuesta === 'anonima' || (req.modoEncuesta === 'invitacion' && !req.user));
 const soloAnonimaVoto = (req) => !req.encuesta || req.encuesta.modo !== 'anonima';
 
 const identidadNuevaLimiter = crearLimitador({

@@ -33,6 +33,12 @@ router.get('/:id',
   EncuestasController.obtenerEncuesta
 );
 
+router.get('/:id/invitaciones',
+  authSesionDiferida,
+  cargarAnon,
+  EncuestasController.listarInvitaciones
+);
+
 router.delete('/:id', 
   authSesionDiferida,
   cargarAnon,

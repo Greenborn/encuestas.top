@@ -22,8 +22,9 @@ export default {
   /**
    * Obtener detalle de una encuesta
    */
-  async getEncuesta(id) {
-    const response = await apiClient.get(`/encuestas/${id}`)
+  async getEncuesta(id, { invitacion } = {}) {
+    const config = invitacion ? { headers: { 'X-Invitacion': invitacion } } : undefined
+    const response = await apiClient.get(`/encuestas/${id}`, config)
     return response.data
   },
 
@@ -34,6 +35,19 @@ export default {
     const enviar = () => apiClient.post('/encuestas', data)
     const response = anonimo ? await escribirComoAnonimo(enviar) : await enviar()
     return response.data
+  },
+
+  /**
+   * Invitaciones de una encuesta (solo propietario)
+   */
+  async getInvitaciones(id) {
+    const pedir = () => apiClient.get(`/encuestas/${id}/invitaciones`)
+    try {
+      return (await pedir()).data
+    } catch (err) {
+      if (codigoError(err) !== 'ANON_REQUIRED') throw err
+      return (await escribirComoAnonimo(pedir)).data
+    }
   },
 
   /**

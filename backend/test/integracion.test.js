@@ -81,7 +81,7 @@ const Q = '?unique_id=u1';
 
 async function limpiar(db) {
   await db.raw('SET FOREIGN_KEY_CHECKS=0');
-  for (const t of ['voto_encuesta', 'opcion_encuesta', 'encuesta', 'usuario']) await db(t).del();
+  for (const t of ['voto_encuesta', 'invitacion', 'opcion_encuesta', 'encuesta', 'usuario']) await db(t).del();
   await db.raw('SET FOREIGN_KEY_CHECKS=1');
 }
 

@@ -85,7 +85,7 @@ const puedeVotar = computed(() => {
       <button v-if="puedeVotar" type="button" class="btn btn-primary" @click="emit('votar', encuesta)">
         Votar
       </button>
-      <span v-else-if="!encuestaExpirada" class="encuesta-card-voted">{{ (esGoogle || yaVoto) ? 'Ya votaste' : 'Votación no disponible' }}</span>
+      <span v-else-if="!encuestaExpirada" class="encuesta-card-voted">{{ encuesta.modo === 'invitacion' ? 'Solo con invitación' : (esGoogle || yaVoto) ? 'Ya votaste' : 'Votación no disponible' }}</span>
     </div>
   </article>
 </template>

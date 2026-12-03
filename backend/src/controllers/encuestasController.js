@@ -5,7 +5,17 @@ const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
   responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
 const { esDuenio, autorizarEscritura, responderFalloSesion } = require('../auth/propiedad');
 
-const MODOS = ['google', 'anonima'];
+const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, esCodigoValido, idVotanteInvitacion } = require('../auth/invitacion');
+
+const MODOS = ['google', 'anonima', 'invitacion'];
+
+// Código de invitación que trae el visitante (cabecera), solo si pertenece a la encuesta
+async function votanteInvitado(req, id_encuesta) {
+  const codigo = req.headers['x-invitacion'];
+  if (!esCodigoValido(codigo)) return null;
+  const fila = await db('invitacion').where({ id_encuesta, codigo }).first();
+  return fila ? idVotanteInvitacion(codigo) : null;
+}
 
 // Quita id_usuario (dato interno) de lo que se devuelve al cliente
 function sinIdUsuario(obj) {
@@ -29,7 +39,7 @@ class EncuestasController {
     if (pedido !== undefined && (typeof pedido !== 'string' || !MODOS.includes(pedido))) {
       return res.status(400).json({
         success: false,
-        message: 'Modo inválido: debe ser "google" o "anonima"',
+        message: 'Modo inválido: debe ser "google", "anonima" o "invitacion"',
         error: 'INVALID_MODE'
       });
     }
@@ -40,10 +50,11 @@ class EncuestasController {
     } else {
       if (pedido === 'google') return responderFalloSesion(req, res);
       if (req.authFallo) return responderFalloSesion(req, res);
-      modo = 'anonima';
+      modo = pedido || 'anonima';
     }
 
-    if (modo === 'anonima') {
+    // Sin cuenta, tanto 'anonima' como 'invitacion' dependen de la identidad anónima
+    if (modo === 'anonima' || (modo === 'invitacion' && !req.user)) {
       if (!anonHabilitado()) return responderAnonDeshabilitado(res);
       // Sin cuenta el dueño es la identidad anónima: exige la cabecera X-Anon-Token (403 ANON_REQUIRED)
       if (!req.user && !exigirAnon(req, res)) return;
@@ -70,7 +81,7 @@ class EncuestasController {
       const { titulo, descripcion, fecha_finalizacion, opciones } = req.body;
       const modo = req.modoEncuesta;
 
-      if (modo === 'anonima' && !(Array.isArray(opciones) && opciones.length >= 2 && opciones.length <= 10)) {
+      if (modo !== 'google' && !(Array.isArray(opciones) && opciones.length >= 2 && opciones.length <= 10)) {
         return res.status(400).json({
           success: false,
           message: 'Datos de entrada inválidos',
@@ -93,9 +104,17 @@ class EncuestasController {
           descripcion,
           id_usuario,
           modo,
+          requiere_google: modo === 'invitacion' && req.body.requiere_google === true,
           fecha_finalizacion: fecha_finalizacion ? new Date(fecha_finalizacion) : null,
           resultado_preliminar: JSON.stringify({})
         });
+
+        if (modo === 'invitacion') {
+          const total = Number(req.body.cantidad_invitaciones);
+          await trx('invitacion').insert(Array.from({ length: total }, (_, i) => ({
+            id_encuesta, numero: i + 1, codigo: generarCodigo()
+          })));
+        }
 
         // Crear las opciones si se proporcionaron
         if (opciones && opciones.length > 0) {
@@ -167,9 +186,9 @@ class EncuestasController {
     // Asegurar que total.count existe y es número
     const totalCount = total && (typeof total.count === 'string' ? Number(total.count) : total.count) || 0;
 
-      // Aplicar orden: primero por total_votos desc, luego por fecha_creacion desc
+      // De la más nueva a la más vieja (el id desempata fechas iguales)
       const encuestas = await query
-        .orderBy([{ column: db.raw('COUNT(voto_encuesta.id)'), order: 'desc' }, { column: 'encuesta.fecha_creacion', order: 'desc' }])
+        .orderBy([{ column: 'encuesta.fecha_creacion', order: 'desc' }, { column: 'encuesta.id_encuesta', order: 'desc' }])
         .limit(limit)
         .offset(offset);
 
@@ -254,7 +273,13 @@ class EncuestasController {
 
       // Verificar estado del visitante con respecto a esta encuesta
       const hashes = idsAnonimos(req);
-      const identidades = encuesta.modo === 'anonima' ? hashes : (userId ? [String(userId)] : []);
+      const invitado = encuesta.modo === 'invitacion' ? await votanteInvitado(req, encuesta.id_encuesta) : null;
+      req.idInvitado = invitado;
+      // Con Google obligatorio: la cuenta que ya usó otra invitación no puede volver a votar
+      req.cuentaYaVoto = !!(encuesta.requiere_google && req.user && await db('invitacion')
+        .where({ id_encuesta: encuesta.id_encuesta, usado_por: String(req.user.id) }).first());
+      const identidades = encuesta.modo === 'invitacion' ? (invitado ? [invitado] : [])
+        : encuesta.modo === 'anonima' ? hashes : (userId ? [String(userId)] : []);
       let votos = [];
       if (identidades.length) {
         votos = await db('voto_encuesta')
@@ -324,6 +349,36 @@ class EncuestasController {
   }
 
   /**
+   * Invitaciones con sus códigos (solo propietario)
+   * GET /api/encuestas/:id/invitaciones
+   */
+  static async listarInvitaciones(req, res) {
+    try {
+      const noEncontrada = 'Encuesta no encontrada o no tienes permisos para ver sus invitaciones';
+      const encuesta = await db('encuesta').where({ id_encuesta: req.params.id }).first();
+      if (!encuesta || encuesta.modo !== 'invitacion') {
+        return res.status(404).json({ success: false, message: noEncontrada, error: 'POLL_NOT_FOUND_OR_UNAUTHORIZED' });
+      }
+      if (!autorizarEscritura(req, res, encuesta, noEncontrada)) return;
+
+      const filas = await db('invitacion').where({ id_encuesta: encuesta.id_encuesta }).orderBy('numero');
+      const votos = await db('voto_encuesta').select('id_usuario').where({ id_encuesta: encuesta.id_encuesta });
+      const usados = new Set(votos.map(v => v.id_usuario));
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        success: true,
+        data: {
+          titulo: encuesta.titulo,
+          invitaciones: filas.map(f => ({ numero: f.numero, codigo: f.codigo, usada: usados.has(idVotanteInvitacion(f.codigo)) }))
+        }
+      });
+    } catch (error) {
+      console.error('Error al listar invitaciones:', error);
+      res.status(500).json({ success: false, message: 'Error interno del servidor', error: 'INTERNAL_SERVER_ERROR' });
+    }
+  }
+
+  /**
    * Calcula ya_voto, puede_votar y es_propietario con una única regla (listado y detalle).
    * - modo 'google': cuenta (req.user). - modo 'anonima': ids anónimos válidos (cookie o cabecera).
    * puede_votar en 'anonima' no exige identidad previa (se obtiene con GET /api/anonimo/sesion),
@@ -331,8 +386,10 @@ class EncuestasController {
    */
   static estadoVisitante(req, encuesta, hashes, haVotado) {
     const anonima = encuesta.modo === 'anonima';
-    const identidades = anonima ? hashes : (req.user ? [String(req.user.id)] : []);
-    const yaVoto = identidades.some(haVotado);
+    const porInvitacion = encuesta.modo === 'invitacion';
+    const identidades = porInvitacion ? (req.idInvitado ? [req.idInvitado] : [])
+      : anonima ? hashes : (req.user ? [String(req.user.id)] : []);
+    const yaVoto = identidades.some(haVotado) || (porInvitacion && !!req.cuentaYaVoto);
 
     let fechaFin = encuesta.fecha_finalizacion;
     if (fechaFin && typeof fechaFin === 'string' && fechaFin.length === 10) {
@@ -340,7 +397,8 @@ class EncuestasController {
       fechaFin = `${fechaFin}T23:59:59Z`;
     }
     const abierta = !fechaFin || new Date(fechaFin) > new Date();
-    const habilitado = anonima ? anonHabilitado() : !!req.user;
+    // Por invitación solo puede votar quien trae un código válido (detalle; en el listado nunca)
+    const habilitado = porInvitacion ? !!req.idInvitado && (!encuesta.requiere_google || !!req.user) : anonima ? anonHabilitado() : !!req.user;
 
     return {
       puede_votar: habilitado && !yaVoto && abierta,
@@ -439,7 +497,7 @@ class EncuestasController {
       // Encuestas anónimas: fecha de cierre obligatoria y como máximo ANON_MAX_DURATION_DAYS (90)
       // más un día de tolerancia (el frontend envía 'YYYY-MM-DDT23:59:00' sin zona horaria).
       body('fecha_finalizacion')
-        .if((value, { req }) => req.modoEncuesta === 'anonima')
+        .if((value, { req }) => req.modoEncuesta === 'anonima' || !req.user)
         .custom((value) => {
           if (value === undefined || value === null || value === '') {
             throw new Error('La fecha de finalización es obligatoria en encuestas sin cuenta');
@@ -455,6 +513,16 @@ class EncuestasController {
           }
           return true;
         }),
+
+      body('cantidad_invitaciones')
+        .if((value, { req }) => req.modoEncuesta === 'invitacion')
+        .isInt({ min: MIN_INVITACIONES, max: MAX_INVITACIONES })
+        .withMessage(`La cantidad de invitaciones debe estar entre ${MIN_INVITACIONES} y ${MAX_INVITACIONES}`),
+
+      body('requiere_google')
+        .optional()
+        .isBoolean({ strict: true })
+        .withMessage('requiere_google debe ser verdadero o falso'),
 
       body('opciones')
         .optional()

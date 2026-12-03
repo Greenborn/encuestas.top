@@ -28,6 +28,12 @@ const routes = [
     meta: { title: 'Detalle de la encuesta' }
   },
   {
+    path: '/encuestas/:id/invitaciones',
+    name: 'EncuestaInvitaciones',
+    component: () => import('@/views/EncuestaInvitaciones.vue'),
+    meta: { title: 'Invitaciones' }
+  },
+  {
     path: '/encuestas/:id/resultados',
     name: 'EncuestaResultados',
     component: () => import('@/views/EncuestaDetalle.vue'),

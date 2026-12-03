@@ -5,10 +5,10 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
 <template>
   <div class="priv">
     <div class="container priv-wrap">
-      <h1>Privacidad en encuestas sin cuenta</h1>
+      <h1>Privacidad en encuestas sin cuenta y por invitación</h1>
       <p class="priv-lead">
-        Esta página explica qué guardamos cuando creás o votás una encuesta sin cuenta de Google. No reemplaza a la
-        política de privacidad del sitio, que sigue vigente para las encuestas con Google.
+        Esta página explica qué guardamos cuando creás o votás una encuesta sin cuenta de Google o por invitación. No
+        reemplaza a la política de privacidad del sitio, que sigue vigente para las encuestas con Google.
       </p>
 
       <section aria-labelledby="p-que">
@@ -40,6 +40,30 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         </p>
       </section>
 
+      <section aria-labelledby="p-invitacion">
+        <h2 id="p-invitacion">Encuestas por invitación</h2>
+        <p>
+          Quien crea una encuesta por invitación genera un enlace con un código para cada persona invitada. Cada enlace
+          permite un solo voto. Además:
+        </p>
+        <ul>
+          <li>
+            Quien creó la encuesta ve los enlaces y cuáles ya se usaron, pero la aplicación no le muestra qué opción se
+            votó con cada uno. Si mandó un enlace a una persona, sabe si esa persona lo usó; mirando cómo cambian los
+            resultados, podría deducir qué votó.
+          </li>
+          <li>
+            Internamente, la base de datos relaciona cada voto con un derivado (hash) del código, y los códigos están
+            guardados. Quien administra el servidor podría vincularlos.
+          </li>
+          <li>
+            Si la encuesta además exige Google, la base guarda qué cuenta (identificador) usó cada invitación, para
+            permitir un voto por cuenta. Eso también permite a quien administra el servidor vincular la cuenta con el
+            voto.
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="p-borrar">
         <h2 id="p-borrar">Cómo borrar estos datos y qué se pierde</h2>
         <p>
@@ -59,6 +83,17 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         <p>
           Alguien puede votar más de una vez borrando sus datos, usando otro navegador, otro dispositivo o una
           ventana privada. Por eso los resultados de las encuestas sin cuenta son orientativos.
+        </p>
+      </section>
+
+      <section aria-labelledby="p-compromiso">
+        <h2 id="p-compromiso">Nuestro compromiso</h2>
+        <p>
+          Nos comprometemos a no divulgar datos que puedan usarse para conocer la identidad de las personas que votaron.
+        </p>
+        <p>
+          Aun así, conviene tener en cuenta que lograr un sistema de votación totalmente anónimo basado en internet es
+          casi imposible. Por eso te pedimos que leas las secciones anteriores antes de crear o votar una encuesta.
         </p>
       </section>
 

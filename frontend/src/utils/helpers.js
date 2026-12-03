@@ -133,5 +133,10 @@ export function esModoGoogle(modo) {
   return !modo || modo === 'google'
 }
 
+export const esModoInvitacion = (modo) => modo === 'invitacion'
+
+export const enlaceInvitacion = (idEncuesta, codigo) =>
+  `${window.location.origin}/#/encuestas/${idEncuesta}?invitacion=${codigo}`
+
 export const TEXTO_ANON_VOTAR = 'Guardamos un identificador en tu navegador para contar un voto por navegador. No pedimos tu nombre ni tu correo.'
 export const TEXTO_ANON_RESULTADOS = 'Encuesta sin cuenta: los resultados son orientativos.'
