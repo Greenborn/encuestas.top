@@ -4,6 +4,7 @@ const VotosController = require('./votosController');
 const { body, validationResult } = require('express-validator');
 const { autorizarEscritura } = require('../auth/propiedad');
 const { puedeVerResultados } = require('../auth/privacidad');
+const eventosSgi = require('../utils/eventosSgi');
 
 class OpcionesController {
 
@@ -68,6 +69,7 @@ class OpcionesController {
         color
       });
 
+      eventosSgi.encuestaModificada(id, { accion: 'opcion_agregada', despues: { id_opcion, texto_opcion, color } });
       await VotosController.actualizarResultadoPreliminar(id);
 
       // Obtener la opción creada
@@ -179,6 +181,7 @@ class OpcionesController {
 
       // Comprobaciones y borrado de forma atómica: mismo bloqueo de la fila de la encuesta que al votar,
       // así no puede entrar un voto entre la revisión y el borrado (que lo arrastraría por CASCADE).
+      let eliminada;
       const rechazo = await db.transaction(async (trx) => {
         const bloqueada = await trx('encuesta').where('id_encuesta', id).forUpdate().first();
         if (!bloqueada) return [404, 'POLL_NOT_FOUND_OR_UNAUTHORIZED', 'Encuesta no encontrada o no tienes permisos para modificarla'];
@@ -200,6 +203,7 @@ class OpcionesController {
         if (voto) return [400, 'OPTION_HAS_VOTES', 'No se puede eliminar una opción que ya tiene votos'];
 
         await trx('opcion_encuesta').where('id_opcion', opcion.id_opcion).del();
+        eliminada = { id_opcion: opcion.id_opcion, texto_opcion: opcion.texto_opcion, color: opcion.color };
         return null;
       });
 
@@ -208,6 +212,7 @@ class OpcionesController {
         return res.status(status).json({ success: false, message, error });
       }
 
+      eventosSgi.encuestaModificada(id, { accion: 'opcion_eliminada', antes: eliminada });
       await VotosController.actualizarResultadoPreliminar(id);
 
       res.json({
@@ -288,6 +293,7 @@ class OpcionesController {
 
       // Cambiar el texto alteraría el sentido de los votos ya emitidos. Mismo bloqueo que al votar,
       // así no puede entrar un voto entre la revisión y el cambio. El color sí se puede cambiar.
+      let cambio;
       const tieneVotos = await db.transaction(async (trx) => {
         await trx('encuesta').where('id_encuesta', id).forUpdate().first();
         const actual = await trx('opcion_encuesta').where('id_opcion', opcionId).first();
@@ -295,6 +301,11 @@ class OpcionesController {
           && await trx('voto_encuesta').where('id_opcion', opcionId).first()) return true;
         if (Object.keys(datosActualizacion).length) {
           await trx('opcion_encuesta').where('id_opcion', opcionId).update(datosActualizacion);
+          // Solo se informa si algo cambió de verdad
+          if (actual && Object.entries(datosActualizacion).some(([campo, valor]) => actual[campo] !== valor)) {
+            const antes = { id_opcion: actual.id_opcion, texto_opcion: actual.texto_opcion, color: actual.color };
+            cambio = { accion: 'opcion_actualizada', antes, despues: { ...antes, ...datosActualizacion } };
+          }
         }
         return false;
       });
@@ -307,6 +318,7 @@ class OpcionesController {
         });
       }
 
+      if (cambio) eventosSgi.encuestaModificada(id, cambio);
       await VotosController.actualizarResultadoPreliminar(id);
 
       // Obtener la opción actualizada con conteo de votos

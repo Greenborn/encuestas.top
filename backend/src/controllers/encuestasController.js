@@ -136,7 +136,7 @@ class EncuestasController {
 
         await trx.commit();
 
-        eventosSgi.encuestaCreada({ id_encuesta, titulo, modo, privada: req.body.privada === true });
+        eventosSgi.encuestaCreada(id_encuesta);
 
         // Obtener la encuesta completa con opciones
         const encuestaCompleta = await EncuestasController.obtenerEncuestaCompleta(id_encuesta);
@@ -352,10 +352,14 @@ class EncuestasController {
 
       if (!autorizarEscritura(req, res, encuesta, 'Encuesta no encontrada o no tienes permisos para eliminarla')) return;
 
+      // El contenido se lee antes de borrar, para informarlo al SGI
+      const contenido = await eventosSgi.leerEncuesta(id);
+
       // Eliminar la encuesta (las opciones y votos se eliminan por CASCADE)
-      await db('encuesta')
+      const borradas = await db('encuesta')
         .where('id_encuesta', id)
         .del();
+      if (borradas && contenido) eventosSgi.encuestaEliminada(contenido);
 
       res.json({
         success: true,
