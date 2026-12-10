@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { sessionRoutes } from '../session';
+import apiClient from '../config/axios';
 import { isAuthenticated, getSSOLoginUrl, limpiarDatosPersonales } from '../session/sso';
 
 const routes = [
@@ -103,7 +104,11 @@ router.beforeEach((to, from, next) => {
 
 // El callback SSO guarda el token sin emitir evento: al terminar cada navegación
 // se avisa a la UI (NavBar) para que refresque el estado de sesión.
-router.afterEach(() => {
+router.afterEach((to, from) => {
+  // Ingreso recién completado: se avisa al backend. Si falla, no afecta al usuario.
+  if (from.name === 'LoginRedirect' && !to.query.error && isAuthenticated()) {
+    apiClient.post('/usuarios/sesion').catch(() => {});
+  }
   // El SsoCallback del paquete guarda el usuario con email/name: se limpia aquí
   limpiarDatosPersonales();
   window.dispatchEvent(new Event('app_encuestas_login'));

@@ -9,6 +9,8 @@ const { esCodigoValido, idVotanteInvitacion } = require('../auth/invitacion');
 const { responderFalloSesion } = require('../auth/propiedad');
 const { recordarInvitacion, puedeVerResultados, responderResultadosPrivados } = require('../auth/privacidad');
 
+const eventosSgi = require('../utils/eventosSgi');
+
 class VotosController {
 
   /**
@@ -181,6 +183,7 @@ class VotosController {
       if (votante.tipo === 'invitado') recordarInvitacion(res, encuesta.id_encuesta, votante.codigo);
 
       // Voto guardado: lo que sigue no debe hacerlo fallar
+      eventosSgi.votoRegistrado(encuesta);
       await VotosController.actualizarResultadoPreliminar(id);
 
       // Privada: no se publica el gráfico como imagen

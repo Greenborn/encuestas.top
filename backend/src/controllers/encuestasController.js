@@ -10,6 +10,8 @@ const { esDuenio, autorizarEscritura, responderFalloSesion } = require('../auth/
 const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, idVotanteInvitacion } = require('../auth/invitacion');
 const { votanteInvitado, cuentaUsoInvitacion } = require('../auth/privacidad');
 
+const eventosSgi = require('../utils/eventosSgi');
+
 const MODOS = ['google', 'anonima', 'invitacion'];
 
 // Quita id_usuario (dato interno) de lo que se devuelve al cliente
@@ -133,6 +135,8 @@ class EncuestasController {
         })));
 
         await trx.commit();
+
+        eventosSgi.encuestaCreada({ id_encuesta, titulo, modo, privada: req.body.privada === true });
 
         // Obtener la encuesta completa con opciones
         const encuestaCompleta = await EncuestasController.obtenerEncuestaCompleta(id_encuesta);
