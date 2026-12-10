@@ -294,7 +294,7 @@ const handleCancelar = () => {
         <div class="form-check mb-4">
           <input id="privada" v-model="privada" type="checkbox" class="form-check-input" aria-describedby="privada-ayuda">
           <label for="privada" class="form-check-label"><strong>Encuesta privada</strong></label>
-          <div id="privada-ayuda" class="form-text">No aparece en el listado público y los resultados solo los ven quienes votaron y vos. Cualquiera que tenga el enlace puede ver la pregunta{{ esInvitacion ? '' : ' y votar' }}.</div>
+          <div id="privada-ayuda" class="form-text">No aparece en el listado público y los resultados solo los ven quienes votaron y vos. Cualquiera que tenga el enlace puede ver la pregunta{{ esInvitacion ? '' : ' y votar' }}. El equipo de Greenborn puede revisarla para <router-link to="/privacidad-encuestas" target="_blank">moderar el uso indebido</router-link>.</div>
         </div>
         <div v-if="!logueado" class="alert alert-info mb-4" role="note">
           <p class="mb-2">No necesitás cuenta. Vas a poder administrarla solo desde este navegador. Los resultados de las encuestas sin cuenta son orientativos y duran hasta {{ MAX_DIAS_ANONIMA }} días.</p>

@@ -11,6 +11,15 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         reemplaza a la política de privacidad del sitio, que sigue vigente para las encuestas con Google.
       </p>
 
+      <section aria-labelledby="p-moderacion">
+        <h2 id="p-moderacion">Revisión para moderar</h2>
+        <p>
+          El equipo de Greenborn puede revisar las encuestas para moderar el uso indebido. Esto vale para todas, incluidas
+          las privadas, las de invitación y las creadas con Google: podemos ver el título, la descripción, las opciones y
+          la cantidad de votos, también después de que se modifiquen o eliminen, y retirar las que correspondan.
+        </p>
+      </section>
+
       <section aria-labelledby="p-que">
         <h2 id="p-que">Qué guardamos en tu navegador</h2>
         <ul>
