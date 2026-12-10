@@ -55,6 +55,7 @@ const puedeVotar = computed(() => {
       <span class="encuesta-card-badges">
         <StatusBadge :expired="encuestaExpirada" />
         <ModoBadge :modo="encuesta.modo" />
+        <span v-if="encuesta.privada" class="badge text-bg-secondary align-self-center">Privada</span>
       </span>
       <span class="encuesta-card-meta"><CalendarClock :size="16" aria-hidden="true" />{{ textoCierre(encuesta.fecha_finalizacion) }}</span>
     </div>

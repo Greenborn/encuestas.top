@@ -7,6 +7,7 @@ const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
   responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
 const { esCodigoValido, idVotanteInvitacion } = require('../auth/invitacion');
 const { responderFalloSesion } = require('../auth/propiedad');
+const { recordarInvitacion, puedeVerResultados, responderResultadosPrivados } = require('../auth/privacidad');
 
 class VotosController {
 
@@ -176,10 +177,14 @@ class VotosController {
         });
       }
 
+      // Sin sesión, la cookie permite volver a ver los resultados sin el enlace
+      if (votante.tipo === 'invitado') recordarInvitacion(res, encuesta.id_encuesta, votante.codigo);
+
       // Voto guardado: lo que sigue no debe hacerlo fallar
       await VotosController.actualizarResultadoPreliminar(id);
 
-      try {
+      // Privada: no se publica el gráfico como imagen
+      if (!encuesta.privada) try {
         // Generar gráfico actualizado y guardarlo como imagen
         const opcionesGrafico = await db('opcion_encuesta')
           .select(
@@ -262,6 +267,8 @@ class VotosController {
           error: 'POLL_NOT_FOUND'
         });
       }
+
+      if (!(await puedeVerResultados(req, encuesta))) return responderResultadosPrivados(res);
 
       // Obtener opciones con conteo de votos
       const opciones = await db('opcion_encuesta')

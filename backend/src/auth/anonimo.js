@@ -164,6 +164,7 @@ function sesion(req, res) {
 
 module.exports = {
   COOKIE_NAME,
+  opcionesCookie,
   validarConfiguracion,
   anonHabilitado,
   generarToken,

@@ -83,6 +83,7 @@ const borrarEncuesta = async () => {
     borrando.value = false
   }
 }
+const ocultos = computed(() => !!encuesta.value?.resultados_ocultos)
 const hayOpciones = computed(() => !!encuesta.value && Array.isArray(encuesta.value.opciones) && encuesta.value.opciones.length > 0)
 
 const cargarDatos = async ({ silencioso = false } = {}) => {
@@ -273,6 +274,7 @@ const cancelarVotoPendiente = () => {
             <div class="detalle-badges">
               <StatusBadge :expired="cerrada" />
               <ModoBadge :modo="encuesta.modo" />
+              <span v-if="encuesta.privada" class="badge text-bg-secondary align-self-center">Privada</span>
             </div>
             <h1 class="detalle-titulo">{{ encuesta.titulo }}</h1>
             <p v-if="encuesta.descripcion" class="detalle-descripcion">{{ encuesta.descripcion }}</p>
@@ -320,16 +322,19 @@ const cancelarVotoPendiente = () => {
               <button type="button" class="btn btn-primary" @click="ingresarParaVotar">Ingresar con Google</button>
             </div>
             <p v-else-if="votoNoDisponible" class="alert alert-warning mb-3" role="status">
-              {{ porInvitacion ? 'Para votar necesitás un enlace de invitación válido. Podés ver los resultados.' : 'Por ahora no se puede votar en esta encuesta. Podés ver los resultados.' }}
+              {{ porInvitacion ? 'Para votar necesitás un enlace de invitación válido.' : 'Por ahora no se puede votar en esta encuesta.' }}{{ ocultos ? '' : ' Podés ver los resultados.' }}
             </p>
             <p v-else-if="cerrada" class="alert alert-warning mb-3" role="status">
-              Esta encuesta ya cerró y no se puede votar. Podés ver los resultados finales.
+              Esta encuesta ya cerró y no se puede votar.{{ ocultos ? '' : ' Podés ver los resultados finales.' }}
             </p>
 
             <h2 class="detalle-resultados">Resultados</h2>
             <p v-if="!esGoogle && !porInvitacion" class="detalle-orientativo"><Info :size="18" aria-hidden="true" />{{ TEXTO_ANON_RESULTADOS }}</p>
 
-            <GraficoResultados v-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
+            <p v-if="ocultos" class="alert alert-secondary" role="status">
+              Los resultados de esta encuesta son privados: solo los ven quienes votaron y quien la creó.<template v-if="esGoogle && !logueado"> Si ya votaste, ingresá con tu cuenta para verlos.</template>
+            </p>
+            <GraficoResultados v-else-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
               :opciones="encuesta.opciones" />
             <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
@@ -347,7 +352,7 @@ const cancelarVotoPendiente = () => {
 
     <CompartirModal v-if="showCompartirModal && encuesta" :encuesta="encuesta" @close="showCompartirModal = false">
       <template #grafico>
-        <GraficoResultados v-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
+        <GraficoResultados v-if="hayOpciones && !ocultos" :resultados="encuesta.resultado_preliminar || {}"
           :opciones="encuesta.opciones" :exportable="false" />
       </template>
     </CompartirModal>

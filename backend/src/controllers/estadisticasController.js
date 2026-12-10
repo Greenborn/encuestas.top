@@ -1,5 +1,6 @@
 const db = require('../database/connection');
 const porcentaje = require('../utils/porcentaje');
+const { puedeVerResultados, responderResultadosPrivados } = require('../auth/privacidad');
 
 class EstadisticasController {
   // Obtener estadísticas generales del sistema
@@ -16,6 +17,7 @@ class EstadisticasController {
         .select('encuesta.id_encuesta', 'encuesta.titulo', 'encuesta.descripcion')
         .count('voto_encuesta.id as total_votos')
         .leftJoin('voto_encuesta', 'encuesta.id_encuesta', 'voto_encuesta.id_encuesta')
+        .where('encuesta.privada', false)
         .groupBy('encuesta.id_encuesta', 'encuesta.titulo', 'encuesta.descripcion')
         .orderBy('total_votos', 'desc')
         .limit(10);
@@ -23,6 +25,7 @@ class EstadisticasController {
       // Encuestas recientes (últimas 10)
       const encuestasRecientes = await db('encuesta')
         .select('id_encuesta', 'titulo', 'descripcion', 'fecha_creacion')
+        .where('privada', false)
         .orderBy('fecha_creacion', 'desc')
         .limit(10);
 
@@ -75,6 +78,8 @@ class EstadisticasController {
           message: 'Encuesta no encontrada'
         });
       }
+
+      if (!(await puedeVerResultados(req, encuesta))) return responderResultadosPrivados(res);
 
       // Obtener estadísticas de votos por opción
       const estadisticasOpciones = await db('opcion_encuesta')

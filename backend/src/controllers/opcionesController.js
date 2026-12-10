@@ -3,6 +3,7 @@ const porcentaje = require('../utils/porcentaje');
 const VotosController = require('./votosController');
 const { body, validationResult } = require('express-validator');
 const { autorizarEscritura } = require('../auth/propiedad');
+const { puedeVerResultados } = require('../auth/privacidad');
 
 class OpcionesController {
 
@@ -134,11 +135,14 @@ class OpcionesController {
         porcentaje: porcentaje(opcion.votos, totalVotos)
       }));
 
+      // Las opciones hacen falta para votar; las cifras de una privada, no
+      const visible = await puedeVerResultados(req, encuesta);
+
       res.json({
         success: true,
         data: {
-          opciones: opcionesConPorcentaje,
-          total_votos: totalVotos
+          opciones: visible ? opcionesConPorcentaje : opciones.map(({ votos, ...opcion }) => opcion),
+          total_votos: visible ? totalVotos : null
         }
       });
 

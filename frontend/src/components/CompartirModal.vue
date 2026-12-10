@@ -24,7 +24,7 @@ const graficoRef = ref(null)
 let timer = null
 
 const porInvitacion = computed(() => props.encuesta.modo === 'invitacion')
-const invitaTexto = computed(() => porInvitacion.value ? 'Mirá los resultados de esta encuesta:' : '¡Votá en esta encuesta!')
+const invitaTexto = computed(() => porInvitacion.value ? (props.encuesta.privada ? 'Mirá esta encuesta:' : 'Mirá los resultados de esta encuesta:') : '¡Votá en esta encuesta!')
 const urlEncuesta = computed(() => enlaceEncuesta(props.encuesta.id_encuesta))
 
 const handleCopiarEnlace = async () => {

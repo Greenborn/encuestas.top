@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const EstadisticasController = require('../controllers/estadisticasController');
 const { authVerificar, authVerificarOpcional } = require('../auth/sso');
+const { cargarAnon } = require('../auth/anonimo');
 
 // Rutas de estadísticas
 router.get('/generales', 
@@ -10,6 +11,7 @@ router.get('/generales',
 
 router.get('/encuesta/:id/detalladas', 
   authVerificarOpcional,
+  cargarAnon,
   EstadisticasController.obtenerEstadisticasEncuesta
 );
 

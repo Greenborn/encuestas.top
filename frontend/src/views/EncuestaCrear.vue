@@ -34,6 +34,7 @@ const esInvitacion = computed(() => modoEfectivo.value === 'invitacion')
 const sinCuenta = computed(() => modoEfectivo.value === 'anonima' || (esInvitacion.value && !logueado.value))
 const cantidadInvitaciones = ref(10)
 const requiereGoogle = ref(false)
+const privada = ref(false)
 const anonDeshabilitada = ref(false)
 const sesionVencida = ref(false)
 
@@ -85,6 +86,7 @@ const guardarBorrador = (modoGuardado = modo.value) => {
       modo: modoGuardado,
       cantidad: cantidadInvitaciones.value,
       requiereGoogle: requiereGoogle.value,
+      privada: privada.value,
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }))
   } catch { /* almacenamiento no disponible: se sigue sin borrador */ }
@@ -116,6 +118,7 @@ const restaurarBorrador = () => {
     if (['google', 'anonima', 'invitacion'].includes(b.modo)) modo.value = b.modo
     if (Number.isInteger(b.cantidad)) cantidadInvitaciones.value = b.cantidad
     requiereGoogle.value = b.requiereGoogle === true
+    privada.value = b.privada === true
     recuperado.value = true
   } catch { /* borrador ilegible: se descarta */ }
 }
@@ -207,6 +210,7 @@ const handleSubmit = async () => {
       // Con zona (UTC), para que el servidor no la interprete en la suya
       fecha_finalizacion: cierreLocal(formData.value.fecha_finalizacion).toISOString(),
       modo: modoEfectivo.value,
+      privada: privada.value,
       ...(esInvitacion.value ? { cantidad_invitaciones: cantidadInvitaciones.value, requiere_google: requiereGoogle.value } : {}),
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }
@@ -286,6 +290,11 @@ const handleCancelar = () => {
             <input id="requiere_google" v-model="requiereGoogle" type="checkbox" class="form-check-input">
             <label for="requiere_google" class="form-check-label">Pedir además ingreso con Google (un voto por cuenta)</label>
           </div>
+        </div>
+        <div class="form-check mb-4">
+          <input id="privada" v-model="privada" type="checkbox" class="form-check-input" aria-describedby="privada-ayuda">
+          <label for="privada" class="form-check-label"><strong>Encuesta privada</strong></label>
+          <div id="privada-ayuda" class="form-text">No aparece en el listado público y los resultados solo los ven quienes votaron y vos. Cualquiera que tenga el enlace puede ver la pregunta{{ esInvitacion ? '' : ' y votar' }}.</div>
         </div>
         <div v-if="!logueado" class="alert alert-info mb-4" role="note">
           <p class="mb-2">No necesitás cuenta. Vas a poder administrarla solo desde este navegador. Los resultados de las encuestas sin cuenta son orientativos y duran hasta {{ MAX_DIAS_ANONIMA }} días.</p>

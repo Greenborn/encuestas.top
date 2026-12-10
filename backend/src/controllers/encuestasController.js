@@ -7,17 +7,10 @@ const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
   responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
 const { esDuenio, autorizarEscritura, responderFalloSesion } = require('../auth/propiedad');
 
-const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, esCodigoValido, idVotanteInvitacion } = require('../auth/invitacion');
+const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, idVotanteInvitacion } = require('../auth/invitacion');
+const { votanteInvitado, cuentaUsoInvitacion } = require('../auth/privacidad');
 
 const MODOS = ['google', 'anonima', 'invitacion'];
-
-// Código de invitación que trae el visitante (cabecera), solo si pertenece a la encuesta
-async function votanteInvitado(req, id_encuesta) {
-  const codigo = req.headers['x-invitacion'];
-  if (!esCodigoValido(codigo)) return null;
-  const fila = await db('invitacion').where({ id_encuesta, codigo }).first();
-  return fila ? idVotanteInvitacion(codigo) : null;
-}
 
 // Quita id_usuario (dato interno) de lo que se devuelve al cliente
 function sinIdUsuario(obj) {
@@ -119,6 +112,7 @@ class EncuestasController {
           descripcion,
           id_usuario,
           modo,
+          privada: req.body.privada === true,
           requiere_google: modo === 'invitacion' && req.body.requiere_google === true,
           fecha_finalizacion: fecha_finalizacion ? new Date(fecha_finalizacion) : null,
           resultado_preliminar: JSON.stringify({})
@@ -187,7 +181,9 @@ class EncuestasController {
       // mias=1: solo las de la cuenta o de las identidades anónimas de quien consulta
       const propios = [...(userId ? [String(userId)] : []), ...idsAnonimos(req)];
       const filtrar = (consulta) => {
+        // Las privadas nunca salen en el listado público, solo entre las propias
         if (req.query.mias === '1') consulta.whereIn('encuesta.id_usuario', propios);
+        else consulta.where('encuesta.privada', false);
         if (!search) return consulta;
         return consulta.where(function() {
           this.where('encuesta.titulo', 'like', `%${search}%`)
@@ -291,8 +287,7 @@ class EncuestasController {
       const invitado = encuesta.modo === 'invitacion' ? await votanteInvitado(req, encuesta.id_encuesta) : null;
       req.idInvitado = invitado;
       // Con Google obligatorio: la cuenta que ya usó otra invitación no puede volver a votar
-      req.cuentaYaVoto = !!(encuesta.requiere_google && req.user && await db('invitacion')
-        .where({ id_encuesta: encuesta.id_encuesta, usado_por: String(req.user.id) }).first());
+      req.cuentaYaVoto = await cuentaUsoInvitacion(req, encuesta);
       const identidades = encuesta.modo === 'invitacion' ? (invitado ? [invitado] : [])
         : encuesta.modo === 'anonima' ? hashes : (userId ? [String(userId)] : []);
       let votos = [];
@@ -305,11 +300,21 @@ class EncuestasController {
       const votantes = new Set(votos.map(v => v.id_usuario));
       const estado = EncuestasController.estadoVisitante(req, encuesta, hashes, (idUsr) => votantes.has(idUsr));
 
+      // Privada: sin haber votado ni ser quien la creó, se ve la pregunta y las opciones, sin cifras
+      const oculto = !!encuesta.privada && !estado.es_propietario && !estado.ya_voto;
+      const visible = oculto ? {
+        ...encuesta,
+        opciones: encuesta.opciones.map(({ votos, ...opcion }) => opcion),
+        total_votos: null,
+        resultado_preliminar: null
+      } : encuesta;
+
       res.json({
         success: true,
         data: {
-          ...sinIdUsuario(encuesta),
-          ...estado
+          ...sinIdUsuario(visible),
+          ...estado,
+          resultados_ocultos: oculto
         }
       });
 
@@ -533,6 +538,11 @@ class EncuestasController {
         .if((value, { req }) => req.modoEncuesta === 'invitacion')
         .isInt({ min: MIN_INVITACIONES, max: MAX_INVITACIONES })
         .withMessage(`La cantidad de invitaciones debe estar entre ${MIN_INVITACIONES} y ${MAX_INVITACIONES}`),
+
+      body('privada')
+        .optional()
+        .isBoolean({ strict: true })
+        .withMessage('privada debe ser verdadero o falso'),
 
       body('requiere_google')
         .optional()

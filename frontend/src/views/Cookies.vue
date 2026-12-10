@@ -9,6 +9,12 @@ const elementos = [
     duracion: '1 año desde que se crea. Si la borrás pero queda la copia local, se vuelve a crear por 1 año.'
   },
   {
+    nombre: 'encuestas_top_inv_<número>',
+    tipo: 'Cookie propia (de la API)',
+    finalidad: 'Recordar con qué invitación votaste, para que puedas volver a ver la encuesta y sus resultados sin el enlace. Se crea al votar con una invitación.',
+    duracion: '1 año desde que se crea.'
+  },
+  {
     nombre: 'encuestas_top_anon',
     tipo: 'localStorage',
     finalidad: 'Copia del identificador anterior, por si la cookie no está disponible.',

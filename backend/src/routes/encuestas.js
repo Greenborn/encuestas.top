@@ -62,6 +62,8 @@ router.post('/:id/opciones',
 );
 
 router.get('/:id/opciones', 
+  authSesionOpcional,
+  cargarAnon,
   OpcionesController.listarOpciones
 );
 
@@ -91,6 +93,8 @@ router.post('/:id/votar',
 );
 
 router.get('/:id/resultados', 
+  authSesionOpcional,
+  cargarAnon,
   VotosController.obtenerResultados
 );
 

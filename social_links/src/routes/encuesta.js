@@ -57,7 +57,7 @@ export function renderEncuestaHtml(encuesta, url, redirectUrl) {
   <meta itemprop="name" content="${titulo}" />
   <meta itemprop="description" content="${descripcion}" />
   <meta itemprop="image" content="https://encuesta.top/icon-encuesta.png" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="${encuesta.privada ? 'noindex, nofollow' : 'index, follow'}" />
   <meta name="referrer" content="no-referrer" />
   <noscript><meta http-equiv="refresh" content="0; url=${redirE}" /></noscript>
 </head>
