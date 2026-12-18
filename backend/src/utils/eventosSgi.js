@@ -70,6 +70,15 @@ module.exports = {
   capturarConsoleError: () => sgi.capturarConsoleError(),
   middlewareErrores: () => sgi.middlewareErrores(),
   reportarError: (error, contexto) => sgi.reportarError(error, contexto),
+  // Arranque del servicio. Sin datos personales. Nunca lanza.
+  servicioIniciado: (puerto, version) => {
+    try {
+      return Promise.resolve(enviar('inicio_servicio', 'Servicio iniciado', { puerto: Number(puerto), version }))
+        .catch(() => false);
+    } catch {
+      return Promise.resolve(false);
+    }
+  },
   // Sin datos de la cuenta: solo se informa que hubo un ingreso
   inicioSesion: () => enviar('inicio_sesion', 'Un usuario inició sesión'),
   votoRegistrado,

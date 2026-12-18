@@ -29,6 +29,8 @@ const startServer = async () => {
       console.log(`🏥 Health check: http://localhost:${PORT}/health`);
       console.log(`📊 API Base: http://localhost:${PORT}/api`);
       console.log(`🌍 Entorno: ${process.env.NODE_ENV || 'development'}`);
+      // Aviso al SGI en segundo plano: no retrasa ni hace fallar el arranque
+      eventosSgi.servicioIniciado(PORT, require('./package.json').version);
     });
 
     // Manejo de cierre graceful
