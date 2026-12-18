@@ -1,13 +1,11 @@
 // Puente hacia el paquete de eventos y errores del SGI.
-// Hoy usa la copia en ../../vendor/express-greenborn-sgi-eventos. Cuando se publique
-// @greenborn/express-greenborn-sgi-eventos, cambiar el require por el nombre del paquete
-// y borrar la carpeta vendor (ver nota en el repo de paquetes).
+// Puente hacia el paquete npm @greenborn/express-greenborn-sgi-eventos.
 // Aviso de eventos al panel del SGI. Es secundario: va en segundo plano, con tiempo límite,
 // y nunca hace fallar la operación. Sin SGI_EVENTOS_URL y SGI_EVENTOS_API_KEY no envía nada.
 // No incluir IP, usuario, código de invitación ni opción votada.
 // Alta, cambios y bajas llevan el contenido completo (también de las privadas) para poder moderar.
 const db = require('../database/connection');
-const sgi = require('../../vendor/express-greenborn-sgi-eventos/src').crear();
+const sgi = require('@greenborn/express-greenborn-sgi-eventos/src').crear();
 
 function enviar(tipo, mensaje, datos) {
   return sgi.evento(tipo, mensaje, datos);
