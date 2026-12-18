@@ -1,6 +1,6 @@
 {
   "name": "encuestas-backend",
-  "version": "1.2.14",
+  "version": "1.2.15",
   "description": "Backend para aplicación de encuestas públicas",
   "main": "server.js",
   "scripts": {
