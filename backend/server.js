@@ -15,6 +15,13 @@ const startServer = async () => {
     await db.raw('SELECT 1');
     console.log('✅ Conexión a la base de datos establecida correctamente');
 
+    // ERRORES AL SGI: captura de errores no controlados y de console.error.
+    // El manejador global de app.js ya responde los 500 y los registra con console.error (cubierto aquí).
+    // salir_en_excepcion: false porque el manejo de uncaughtException de este archivo ya termina el proceso.
+    const eventosSgi = require('./src/utils/eventosSgi');
+    eventosSgi.capturarErroresGlobales({ salir_en_excepcion: false });
+    eventosSgi.capturarConsoleError();
+
     // Iniciar el servidor
     const server = app.listen(PORT, () => {
       console.log(`🚀 Servidor iniciado en puerto ${PORT}`);

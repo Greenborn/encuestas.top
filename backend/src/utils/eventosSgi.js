@@ -1,25 +1,16 @@
+// Puente hacia el paquete de eventos y errores del SGI.
+// Hoy usa la copia en ../../vendor/express-greenborn-sgi-eventos. Cuando se publique
+// @greenborn/express-greenborn-sgi-eventos, cambiar el require por el nombre del paquete
+// y borrar la carpeta vendor (ver nota en el repo de paquetes).
 // Aviso de eventos al panel del SGI. Es secundario: va en segundo plano, con tiempo límite,
 // y nunca hace fallar la operación. Sin SGI_EVENTOS_URL y SGI_EVENTOS_API_KEY no envía nada.
 // No incluir IP, usuario, código de invitación ni opción votada.
 // Alta, cambios y bajas llevan el contenido completo (también de las privadas) para poder moderar.
 const db = require('../database/connection');
+const sgi = require('../../vendor/express-greenborn-sgi-eventos/src').crear();
 
-const TIEMPO_LIMITE_MS = 3000;
-
-async function enviar(tipo, mensaje, datos) {
-  const { SGI_EVENTOS_URL: url, SGI_EVENTOS_API_KEY: apiKey } = process.env;
-  if (!url || !apiKey) return;
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
-      body: JSON.stringify({ app: 'backend', tipo, mensaje, datos, ocurrido_en: new Date().toISOString() }),
-      signal: AbortSignal.timeout(TIEMPO_LIMITE_MS)
-    });
-    if (!res.ok) console.warn(`[eventos-sgi] ${tipo} rechazado: HTTP ${res.status}`);
-  } catch (error) {
-    console.warn(`[eventos-sgi] No se pudo enviar ${tipo}: ${error.message}`);
-  }
+function enviar(tipo, mensaje, datos) {
+  return sgi.evento(tipo, mensaje, datos);
 }
 
 // En los votos el título solo se informa en las encuestas públicas
@@ -74,6 +65,11 @@ async function leerYAvisar(tipo, texto, id_encuesta, extra) {
 }
 
 module.exports = {
+  // Captura de errores del proceso, de console.error y middleware (ver server.js)
+  capturarErroresGlobales: (opciones) => sgi.capturarErroresGlobales(opciones),
+  capturarConsoleError: () => sgi.capturarConsoleError(),
+  middlewareErrores: () => sgi.middlewareErrores(),
+  reportarError: (error, contexto) => sgi.reportarError(error, contexto),
   // Sin datos de la cuenta: solo se informa que hubo un ingreso
   inicioSesion: () => enviar('inicio_sesion', 'Un usuario inició sesión'),
   votoRegistrado,
