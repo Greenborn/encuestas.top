@@ -6,6 +6,7 @@ import { ModalContainer } from '@greenborn/vue-greenborn-modal-manager'
 import '@greenborn/vue-greenborn-modal-manager/style.css'
 import { ReporteContextual } from '@greenborn/vue-greenborn-reporte-contextual'
 import '@greenborn/vue-greenborn-reporte-contextual/style.css'
+import UpdateBanner from '@/components/UpdateBanner.vue'
 import { version as appVersion } from '../package.json'
 
 const year = new Date().getFullYear()
@@ -35,6 +36,7 @@ const irAlContenido = () => {
         <p class="site-footer-brand">
           <span class="site-footer-name">Encuesta<span class="site-footer-dot">.top</span></span>
           <span class="site-footer-year">© {{ year }}</span>
+          <span class="site-footer-version">v{{ appVersion }}</span>
         </p>
         <nav class="site-footer-links" aria-label="Información legal">
           <router-link to="/privacidad-encuestas">Privacidad sin cuenta y por invitación</router-link>
@@ -47,6 +49,7 @@ const irAlContenido = () => {
         </p>
       </div>
     </footer>
+    <UpdateBanner />
     <ModalContainer />
     <ReporteContextual
       v-if="sgiApiUrl"
@@ -92,6 +95,7 @@ const irAlContenido = () => {
 .site-footer-brand { display: flex; align-items: baseline; gap: 0.75rem; }
 .site-footer-name { font-weight: 700; color: var(--c-ink); }
 .site-footer-dot { color: var(--c-primary); }
+.site-footer-version { color: var(--c-muted, inherit); font-size: 0.85em; }
 .site-footer-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .site-footer a {
   display: inline-flex;

@@ -60,6 +60,15 @@ npm run build
 
 Los archivos compilados estarán en la carpeta `dist/`
 
+## 🔄 Versión y actualización automática
+
+- La versión vive en `package.json` y se muestra en el footer (`vX.Y.Z`, `src/App.vue`).
+- `npm run build` ejecuta antes `scripts/generate-version.js`, que escribe `public/version.json` (`{ version, buildTime }`, ignorado por git).
+- PWA con `@greenborn/vue-greenborn-pwa` (`vite.config.js`, service worker en `src/sw.js`, íconos `public/pwa-*.png`). El SW usa modo `prompt`.
+- `src/composables/useVersion.js` usa `useAutoUpdatePwa` (`@greenborn/vue-greenborn-sso-front` >= 1.9.0): consulta `/version.json` cada 5 minutos y al volver a la pestaña. Si difiere de la versión del bundle, `src/components/UpdateBanner.vue` muestra "Hay una nueva versión disponible" con el botón "Actualizar ahora" (activa el SW nuevo y recarga con `?v=`).
+- Servidor: `index.html`, `sw.js` y `version.json` deben servirse con `Cache-Control: no-store`; `/assets/` con `immutable`.
+- Bump en el despliegue: `deploy/deploy.sh` sube +0.0.1 (patch) en `frontend`, `backend` y `social_links`, commitea y pushea antes de desplegar. No hay que subir la versión a mano.
+
 ## 👀 Vista Previa de Producción
 
 Para previsualizar la versión compilada:
@@ -182,4 +191,4 @@ Playwright (solo chromium), con la API simulada por `page.route`: no usan el bac
 npm run test:e2e
 ```
 
-Levanta `npm run dev` (puerto 5177) o reutiliza el que ya esté corriendo. Cubre: home y lista, ruta inexistente, modal de votar (abrir/cancelar), confirmación de voto (confirmar y cancelar), cierre con Escape de "Confirmá tu voto" (cancela el voto pendiente), compartir y cancelar la eliminación.
+Levanta `npm run dev` (puerto 5177) o reutiliza el que ya esté corriendo. Cubre: home y lista, ruta inexistente, modal de votar (abrir/cancelar), confirmación de voto (confirmar y cancelar), cierre con la X de "Confirmá tu voto" (cancela el voto pendiente), compartir y cancelar la eliminación.

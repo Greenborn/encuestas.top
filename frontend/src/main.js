@@ -12,6 +12,8 @@ import '@fontsource-variable/figtree'
 // Importar estilos personalizados
 import './assets/styles/main.css'
 
+import { useRegisterSW } from 'virtual:pwa-register/vue'
+import { autoUpdate } from './composables/useVersion'
 import { ssoConfig, ssoClient } from './session/sso'
 
 // Inicializar unique_id al cargar la aplicación
@@ -25,4 +27,17 @@ installSso(app, ssoConfig)
 // La validez se comprueba cuando la API responde 401 (ver config/axios.js).
 
 app.use(router)
+
+// SW en modo 'prompt': el aviso lo muestra UpdateBanner; la recarga siempre pasa por autoUpdate (con ?v=).
+useRegisterSW({
+  immediate: true,
+  onNeedRefresh() {
+    autoUpdate.marcarActualizacionDisponible()
+  },
+  onNeedReload() {
+    autoUpdate.recargar()
+  },
+})
+autoUpdate.iniciarPolling()
+
 app.mount('#app')

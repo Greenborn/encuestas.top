@@ -1,4 +1,4 @@
-// Mocks de red: la app apunta a http://localhost:3000/api (nunca a producción).
+// Mocks de red: la app apunta a http://localhost:<puerto>/api (nunca a producción).
 const TOKEN_ANON = 'a'.repeat(64) + '.' + 'b'.repeat(64)
 
 export const encuesta = (extra = {}) => ({
@@ -19,19 +19,29 @@ export const encuesta = (extra = {}) => ({
   ...extra
 })
 
+// La API es de otro origen (localhost:3000): se simulan las cabeceras CORS
+const CORS = {
+  'access-control-allow-origin': 'http://localhost:5177',
+  'access-control-allow-credentials': 'true',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS'
+}
 const json = (route, body, status = 200) =>
-  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  route.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) })
 
 // Registra mocks y devuelve el registro de llamadas por método+ruta.
 export async function mockApi(page, { enc = encuesta() } = {}) {
   const calls = []
-  await page.route('http://localhost:3000/**', async (route) => {
+  // Cualquier host externo (SGI, SSO, social) se corta: nada sale de localhost
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.abort())
+  // La API puede estar en :3000 o :3003 según el .env
+  await page.route(/^http:\/\/localhost:(?!5177)\d+\/api\//, async (route) => {
     const req = route.request()
     const url = new URL(req.url())
     const path = url.pathname.replace(/^\/api/, '')
     const method = req.method()
     calls.push(`${method} ${path}`)
-    if (method === 'OPTIONS') return route.fulfill({ status: 204 })
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
     if (path === '/anonimo/sesion') return json(route, { data: { token: TOKEN_ANON, nueva: false } })
     if (method === 'GET' && path === '/encuestas') {
       return json(route, { data: { encuestas: [enc], pagination: { pages: 1, total: 1 } } })
