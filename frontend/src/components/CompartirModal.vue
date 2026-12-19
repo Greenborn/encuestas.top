@@ -2,20 +2,21 @@
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { Link as LinkIcon, Check, Download } from 'lucide-vue-next'
 import html2canvas from 'html2canvas'
-import BaseModal from '@/components/ui/BaseModal.vue'
+import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import WhatsappIcon from '@/assets/icons/whatsapp.svg'
 import TwitterIcon from '@/assets/icons/x.png'
 import FacebookIcon from '@/assets/icons/facebook.webp'
 import { copyToClipboard, enlaceEncuesta } from '@/utils/helpers'
 
-const props = defineProps({
-  encuesta: {
-    type: Object,
-    required: true
-  }
+// Cuerpo de modal: parametros = { encuesta, grafico? (componente opcional con el gráfico) }
+const pp = defineProps({
+  parametros: { type: Object, required: true }
 })
-
-const emit = defineEmits(['close'])
+const { ocultar_modal } = useModal()
+const encuesta = computed(() => pp.parametros.encuesta)
+const GraficoComp = computed(() => pp.parametros.grafico || null)
+const props = { get encuesta() { return pp.parametros.encuesta } }
+const cerrar = () => ocultar_modal(pp.parametros._modal_cod)
 
 const copiadoExitoso = ref(false)
 const descargandoImagen = ref(false)
@@ -80,7 +81,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <BaseModal title="Compartir encuesta" @close="emit('close')">
+  <div>
     <div class="cm-preview">
       <h3 class="cm-titulo">{{ encuesta.titulo }}</h3>
       <p v-if="encuesta.descripcion" class="cm-descripcion">{{ encuesta.descripcion }}</p>
@@ -120,11 +121,11 @@ onBeforeUnmount(() => clearTimeout(timer))
       </div>
     </section>
 
-    <div v-if="$slots.grafico" ref="graficoRef" class="cm-captura">
-      <slot name="grafico" />
+    <div v-if="GraficoComp" ref="graficoRef" class="cm-captura">
+      <component :is="GraficoComp" />
     </div>
 
-    <section v-if="$slots.grafico" class="cm-seccion">
+    <section v-if="GraficoComp" class="cm-seccion">
       <h3 class="cm-seccion-titulo">Descargar como imagen</h3>
       <button type="button" class="btn btn-primary w-100" :disabled="descargandoImagen" @click="handleDescargarImagen">
         <span v-if="descargandoImagen" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
@@ -133,13 +134,14 @@ onBeforeUnmount(() => clearTimeout(timer))
       </button>
     </section>
 
-    <template #footer>
-      <button type="button" class="btn btn-outline-secondary" @click="emit('close')">Cerrar</button>
-    </template>
-  </BaseModal>
+    <div class="cm-footer">
+      <button type="button" class="btn btn-outline-secondary" @click="cerrar">Cerrar</button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.cm-footer { display: flex; justify-content: flex-end; margin-top: 1rem; }
 .cm-preview {
   background: var(--c-accent-soft);
   border-radius: var(--radius);

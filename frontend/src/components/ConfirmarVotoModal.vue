@@ -1,27 +1,41 @@
 <template>
-  <BaseModal title="Confirmá tu voto" size="sm" @close="onCancel">
+  <div>
     <p class="mb-3">Vas a votar por esta opción:</p>
     <div class="cv-opcion">
       <span class="cv-dot" :style="{ backgroundColor: opcion.color }" aria-hidden="true"></span>
       <span class="cv-texto">{{ opcion.texto_opcion }}</span>
     </div>
     <p class="cv-nota mb-0">Después no vas a poder cambiarlo.</p>
-    <template #footer>
+    <div class="cv-footer">
       <button type="button" class="btn btn-outline-secondary" @click="onCancel">Cancelar</button>
       <button type="button" class="btn btn-primary" autofocus @click="onConfirm">Confirmar voto</button>
-    </template>
-  </BaseModal>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import BaseModal from '@/components/ui/BaseModal.vue'
+import { computed, onBeforeUnmount } from 'vue'
+import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 
-defineProps({
-  opcion: { type: Object, required: true }
+// Cuerpo de modal: parametros = { opcion, onConfirm, onCancel }
+const props = defineProps({
+  parametros: { type: Object, required: true }
 })
-const emit = defineEmits(['confirm', 'cancel'])
-const onConfirm = () => emit('confirm')
-const onCancel = () => emit('cancel')
+if (typeof props.parametros.onCancel !== 'function') {
+  throw new Error('ConfirmarVotoModal: parametros.onCancel debe ser una función')
+}
+const { ocultar_modal } = useModal()
+const opcion = computed(() => props.parametros.opcion)
+const cerrar = () => ocultar_modal(props.parametros._modal_cod)
+
+// El modal manager no avisa al cerrar con la X o el fondo: por eso onCancel también se
+// ejecuta al desmontar si el usuario no eligió Confirmar ni Cancelar.
+let decidido = false
+const onConfirm = () => { decidido = true; cerrar(); props.parametros.onConfirm() }
+const onCancel = () => { decidido = true; cerrar(); props.parametros.onCancel() }
+onBeforeUnmount(() => {
+  if (!decidido) props.parametros.onCancel()
+})
 </script>
 
 <style scoped>
@@ -41,6 +55,7 @@ const onCancel = () => emit('cancel')
   height: 14px;
   border-radius: 50%;
 }
+.cv-footer { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .cv-texto { overflow-wrap: anywhere; }
 .cv-nota { margin-top: 0.75rem; color: var(--c-ink-2); font-size: 0.9rem; }
 </style>

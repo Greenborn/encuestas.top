@@ -2,23 +2,25 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { AlertCircle } from 'lucide-vue-next'
-import BaseModal from '@/components/ui/BaseModal.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import ConfirmarVotoModal from './ConfirmarVotoModal.vue'
+import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import encuestasService from '@/services/encuestasService'
 import { isAuthenticated } from '@/session/sso'
 import { esModoGoogle, esModoInvitacion, TEXTO_ANON_VOTAR, TEXTO_INVITACION_VOTAR } from '@/utils/helpers'
 import { mensajeError, codigoError } from '@/utils/errores'
 
-const props = defineProps({
-  encuesta: {
-    type: Object,
-    required: true
-  },
-  invitacion: { type: String, default: '' }
+// Cuerpo de modal: parametros = { encuesta, invitacion, onVotoExitoso, onRefrescar }
+const pp = defineProps({
+  parametros: { type: Object, required: true }
 })
-
-const emit = defineEmits(['close', 'voto-exitoso', 'refrescar'])
+const { mostrar_modal, ocultar_modal } = useModal()
+const props = {
+  get encuesta() { return pp.parametros.encuesta },
+  get invitacion() { return pp.parametros.invitacion || '' }
+}
+const encuesta = computed(() => pp.parametros.encuesta)
+const cerrar = () => ocultar_modal(pp.parametros._modal_cod)
 
 const DEFINITIVOS = ['ALREADY_VOTED', 'POLL_FINISHED', 'POLL_NOT_FOUND', 'INVITATION_INVALID', 'ANON_DISABLED', 'ANON_STORAGE_BLOCKED']
 const esGoogle = computed(() => esModoGoogle(props.encuesta.modo))
@@ -32,7 +34,6 @@ const loadingOpciones = ref(true)
 const errorCarga = ref(null)
 const errorVoto = ref(null)
 const rechazoDefinitivo = ref(false)
-const showConfirmarModal = ref(false)
 const router = useRouter()
 
 const opcionElegida = computed(() => opciones.value.find(o => o.id_opcion === opcionSeleccionada.value))
@@ -65,11 +66,14 @@ const handleVotar = () => {
     router.push('/login')
     return
   }
-  showConfirmarModal.value = true
+  mostrar_modal(ConfirmarVotoModal, 'Confirmá tu voto', {
+    opcion: opcionElegida.value,
+    onConfirm: confirmarVoto,
+    onCancel: () => {}
+  }, { size: 'sm' })
 }
 
 const confirmarVoto = async () => {
-  showConfirmarModal.value = false
   if (loading.value) return
   loading.value = true
   errorVoto.value = null
@@ -80,12 +84,13 @@ const confirmarVoto = async () => {
     }, { anonimo: !esGoogle.value && !porInvitacion.value })
     // localStorage puede estar bloqueado: el voto ya se registró, no debe mostrarse como error
     try { localStorage.removeItem('encuestas_top_voto_pendiente') } catch { /* sin almacenamiento */ }
-    emit('voto-exitoso')
+    cerrar()
+    pp.parametros.onVotoExitoso?.()
   } catch (err) {
     const codigo = codigoError(err)
     errorVoto.value = mensajeError(err, 'No pudimos registrar tu voto. Intentá de nuevo en un momento.')
     rechazoDefinitivo.value = DEFINITIVOS.includes(codigo)
-    if (codigo === 'ALREADY_VOTED' || codigo === 'POLL_FINISHED') emit('refrescar')
+    if (codigo === 'ALREADY_VOTED' || codigo === 'POLL_FINISHED') pp.parametros.onRefrescar?.()
     if (codigo === 'OPTION_NOT_FOUND') {
       opcionSeleccionada.value = null
       cargarOpciones()
@@ -95,16 +100,11 @@ const confirmarVoto = async () => {
   }
 }
 
-// Cancelar la confirmación vuelve a la selección
-const cancelarConfirmacion = () => {
-  showConfirmarModal.value = false
-}
-
 onMounted(cargarOpciones)
 </script>
 
 <template>
-  <BaseModal title="Votar" :busy="loading" @close="emit('close')">
+  <div>
     <h3 class="vm-pregunta">{{ encuesta.titulo }}</h3>
     <p v-if="encuesta.descripcion" class="vm-descripcion">{{ encuesta.descripcion }}</p>
 
@@ -146,8 +146,8 @@ onMounted(cargarOpciones)
       </div>
     </form>
 
-    <template #footer>
-      <button type="button" class="btn btn-outline-secondary" :disabled="loading" @click="emit('close')">Cancelar</button>
+    <div class="vm-footer">
+      <button type="button" class="btn btn-outline-secondary" :disabled="loading" @click="cerrar">Cancelar</button>
       <button
         type="submit"
         form="votar-form"
@@ -157,18 +157,12 @@ onMounted(cargarOpciones)
         <span v-if="loading" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
         {{ loading ? 'Enviando voto' : pideIngreso ? 'Ingresar y votar' : 'Votar' }}
       </button>
-    </template>
-  </BaseModal>
-
-  <ConfirmarVotoModal
-    v-if="showConfirmarModal && opcionElegida"
-    :opcion="opcionElegida"
-    @confirm="confirmarVoto"
-    @cancel="cancelarConfirmacion"
-  />
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.vm-footer { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .vm-pregunta { font-size: 1.1rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
 .vm-descripcion { color: var(--c-ink-2); margin-bottom: 1rem; overflow-wrap: anywhere; }
 .vm-aviso { color: var(--c-ink-2); font-size: 0.9375rem; margin-bottom: 1rem; }

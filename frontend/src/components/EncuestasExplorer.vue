@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Search, ChevronLeft, ChevronRight, Plus, Inbox, SearchX } from 'lucide-vue-next'
 import EncuestaCard from '@/components/EncuestaCard.vue'
 import VotarModal from '@/components/VotarModal.vue'
+import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import { useEncuestas } from '@/composables/useEncuestas'
@@ -24,12 +25,15 @@ const {
 })
 
 const visibles = computed(() => props.compact ? encuestas.value.slice(0, 6) : encuestas.value)
-const seleccionada = ref(null)
 
 const verDetalle = (e) => router.push(`/encuestas/${e.id_encuesta}`)
 const gracias = ref(false)
-const votar = (e) => { gracias.value = false; seleccionada.value = e }
-const votoExitoso = () => { seleccionada.value = null; gracias.value = true; cargar() }
+const { mostrar_modal } = useModal()
+const votar = (e) => {
+  gracias.value = false
+  mostrar_modal(VotarModal, 'Votar', { encuesta: e, onVotoExitoso: votoExitoso, onRefrescar: cargar })
+}
+const votoExitoso = () => { gracias.value = true; cargar() }
 
 // Al cerrar sesión se recarga para no mostrar el estado de la cuenta anterior
 const alSalir = () => { gracias.value = false; cargar() }
@@ -114,13 +118,6 @@ onBeforeUnmount(() => window.removeEventListener('app_encuestas_logout', alSalir
       </p>
     </div>
 
-    <VotarModal
-      v-if="seleccionada"
-      :encuesta="seleccionada"
-      @close="seleccionada = null"
-      @voto-exitoso="votoExitoso"
-      @refrescar="cargar"
-    />
   </section>
 </template>
 

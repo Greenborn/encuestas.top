@@ -7,7 +7,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
-    }
+    },
+    // El paquete de reportes trae sus dependencias; sin dedupe habría dos copias de
+    // @greenborn/vue-greenborn-modal-manager y el ModalContainer no mostraría los modales del reporte.
+    dedupe: ['vue', '@greenborn/vue-greenborn-modal-manager']
   },
   server: {
     port: 5177,

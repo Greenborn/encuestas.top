@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, h, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert, Trash2, Info } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
@@ -11,9 +11,9 @@ import GraficoResultados from '@/components/GraficoResultados.vue'
 import CompartirModal from '@/components/CompartirModal.vue'
 import VotarModal from '@/components/VotarModal.vue'
 import ConfirmarVotoModal from '@/components/ConfirmarVotoModal.vue'
+import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import ModoBadge from '@/components/ui/ModoBadge.vue'
-import BaseModal from '@/components/ui/BaseModal.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 
@@ -34,9 +34,7 @@ const route = useRoute()
 const encuesta = ref(null)
 const loading = ref(true)
 const error = ref(null)
-const showCompartirModal = ref(false)
-const showVotarModal = ref(false)
-const showConfirmarVotoModal = ref(false)
+const { mostrar_modal, ocultar_modal, mostrar_confirm, mostrar_alerta } = useModal()
 const opcionPendiente = ref(null)
 const votoPendienteProcesado = ref(false)
 const gracias = ref(false)
@@ -64,24 +62,29 @@ const puedeVotar = computed(() => {
 const yaVoto = computed(() => !!encuesta.value && !!encuesta.value.ya_voto && (!esGoogle.value || logueado.value))
 const votoNoDisponible = computed(() => !!encuesta.value && !esGoogle.value && !cerrada.value && !encuesta.value.ya_voto && !encuesta.value.puede_votar)
 
-const confirmandoBorrado = ref(false)
 const borrando = ref(false)
-const errorBorrado = ref(null)
 
-const abrirBorrado = () => { errorBorrado.value = null; confirmandoBorrado.value = true }
 const borrarEncuesta = async () => {
   if (borrando.value) return
   borrando.value = true
-  errorBorrado.value = null
   try {
     await encuestasService.eliminarEncuesta(encuesta.value.id_encuesta, { anonimo: !esGoogle.value })
-    confirmandoBorrado.value = false
     router.push('/encuestas')
   } catch (err) {
-    errorBorrado.value = mensajeError(err, 'No pudimos eliminar la encuesta. Probá de nuevo en unos instantes.')
+    console.error('Error al eliminar la encuesta:', err)
+    mostrar_alerta(mensajeError(err, 'No pudimos eliminar la encuesta. Probá de nuevo en unos instantes.'), { tipo: 'error', texto_plano: true })
   } finally {
     borrando.value = false
   }
+}
+const abrirBorrado = () => {
+  mostrar_confirm({
+    title: 'Eliminar encuesta',
+    text: `Vas a eliminar "${encuesta.value?.titulo}" junto con sus votos. No se puede deshacer.`,
+    texto_plano: true,
+    severity_confirmar: 'danger',
+    confirmar_accion: borrarEncuesta
+  })
 }
 const ocultos = computed(() => !!encuesta.value?.resultados_ocultos)
 const hayOpciones = computed(() => !!encuesta.value && Array.isArray(encuesta.value.opciones) && encuesta.value.opciones.length > 0)
@@ -118,22 +121,42 @@ const resetEstado = () => {
   encuesta.value = null
   opcionPendiente.value = null
   votoPendienteProcesado.value = false
-  showConfirmarVotoModal.value = false
-  showVotarModal.value = false
-  showCompartirModal.value = false
+  ocultar_modal()
   gracias.value = false
   errorVotoPendiente.value = null
 }
 
-const handleVotar = () => { showVotarModal.value = true }
+const handleVotar = () => {
+  mostrar_modal(VotarModal, 'Votar', {
+    encuesta: encuesta.value,
+    invitacion: invitacion.value,
+    onVotoExitoso: handleVotoExitoso,
+    onRefrescar: () => cargarDatos({ silencioso: true })
+  })
+}
 
 const handleVotoExitoso = () => {
-  showVotarModal.value = false
   gracias.value = true
   cargarDatos({ silencioso: true })
 }
 
-const handleCompartir = () => { showCompartirModal.value = true }
+const handleCompartir = () => {
+  const enc = encuesta.value
+  const grafico = (hayOpciones.value && !ocultos.value)
+    ? () => h(GraficoResultados, { resultados: enc.resultado_preliminar || {}, opciones: enc.opciones, exportable: false })
+    : null
+  mostrar_modal(CompartirModal, 'Compartir encuesta', { encuesta: enc, grafico })
+}
+
+// Confirmación del voto guardado antes del login
+const abrirConfirmarPendiente = () => {
+  if (!opcionPendiente.value) return
+  mostrar_modal(ConfirmarVotoModal, 'Confirmá tu voto', {
+    opcion: opcionPendiente.value,
+    onConfirm: confirmarVotoPendiente,
+    onCancel: cancelarVotoPendiente
+  }, { size: 'sm' })
+}
 
 onMounted(cargarDatos)
 
@@ -183,7 +206,7 @@ const evaluarVotoPendiente = (enc) => {
       return
     }
     opcionPendiente.value = opcion
-    showConfirmarVotoModal.value = true
+    abrirConfirmarPendiente()
   } catch {
     limpiarPendiente()
   }
@@ -194,18 +217,16 @@ watch(() => encuesta.value, evaluarVotoPendiente, { immediate: true })
 const confirmarVotoPendiente = async () => {
   if (enviandoPendiente.value) return
   const votoPendiente = localStorage.getItem(KEY_PENDIENTE)
-  if (!votoPendiente) { showConfirmarVotoModal.value = false; return }
+  if (!votoPendiente) return
   enviandoPendiente.value = true
   errorVotoPendiente.value = null
   try {
     const { id_encuesta, id_opcion } = JSON.parse(votoPendiente)
     await encuestasService.votar(id_encuesta, { id_opcion })
     limpiarPendiente()
-    showConfirmarVotoModal.value = false
     gracias.value = true
     cargarDatos({ silencioso: true })
   } catch (err) {
-    showConfirmarVotoModal.value = false
     const codigo = err?.response?.data?.error
     if (codigo && ERRORES_DEFINITIVOS[codigo]) {
       limpiarPendiente()
@@ -225,13 +246,12 @@ const confirmarVotoPendiente = async () => {
 
 const reintentarVotoPendiente = () => {
   errorVotoPendiente.value = null
-  showConfirmarVotoModal.value = true
+  abrirConfirmarPendiente()
 }
 
 const descartarVotoPendiente = () => {
   limpiarPendiente()
   errorVotoPendiente.value = null
-  showConfirmarVotoModal.value = false
 }
 
 const cancelarVotoPendiente = () => {
@@ -349,30 +369,6 @@ const cancelarVotoPendiente = () => {
         </article>
       </template>
     </div>
-
-    <CompartirModal v-if="showCompartirModal && encuesta" :encuesta="encuesta" @close="showCompartirModal = false">
-      <template #grafico>
-        <GraficoResultados v-if="hayOpciones && !ocultos" :resultados="encuesta.resultado_preliminar || {}"
-          :opciones="encuesta.opciones" :exportable="false" />
-      </template>
-    </CompartirModal>
-
-    <VotarModal v-if="showVotarModal && encuesta" :encuesta="encuesta" :invitacion="invitacion" @close="showVotarModal = false"
-      @voto-exitoso="handleVotoExitoso" @refrescar="cargarDatos({ silencioso: true })" />
-
-    <BaseModal v-if="confirmandoBorrado" title="Eliminar encuesta" size="sm" :busy="borrando" @close="confirmandoBorrado = false">
-      <p>Vas a eliminar "{{ encuesta?.titulo }}" junto con sus votos. No se puede deshacer.</p>
-      <div v-if="errorBorrado" class="alert alert-danger mb-0" role="alert">{{ errorBorrado }}</div>
-      <template #footer>
-        <button type="button" class="btn btn-outline-secondary" :disabled="borrando" @click="confirmandoBorrado = false">Cancelar</button>
-        <button type="button" class="btn btn-danger" :disabled="borrando" @click="borrarEncuesta">
-          {{ borrando ? 'Eliminando…' : 'Eliminar' }}
-        </button>
-      </template>
-    </BaseModal>
-
-    <ConfirmarVotoModal v-if="showConfirmarVotoModal && opcionPendiente" :opcion="opcionPendiente"
-      @confirm="confirmarVotoPendiente" @cancel="cancelarVotoPendiente" />
   </div>
 </template>
 

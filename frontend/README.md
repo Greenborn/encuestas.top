@@ -37,6 +37,7 @@ VITE_API_BASE_URL=http://localhost:3000/api
 VITE_URL_SSO_SERVICE=https://auth.greenborn.com.ar
 VITE_SOCIAL_URL=https://social.encuesta.top   # en local: http://localhost:3002
 VITE_CORREO_DENUNCIAS=luciano.n.vega@gmail.com   # opcional; correo del enlace "Denunciar esta encuesta"
+VITE_SGI_API_URL=https://admin.api.greenborn.com.ar   # reporte contextual (sin /api); vacío = no se monta
 ```
 
 ## 🏃 Desarrollo
@@ -83,6 +84,10 @@ frontend/src/
 ```
 
 Los colores se definen como variables CSS en `assets/styles/main.css`.
+
+## 🐞 Reporte contextual
+
+La app monta `@greenborn/vue-greenborn-reporte-contextual` (con `ModalContainer`) en `src/App.vue`, con el slug `aplicacion_de_encuesta_encuestatop` (proyecto de Redmine ya vinculado en el SGI). `Alt` + clic derecho sobre un elemento, o mantener `d` y hacer clic izquierdo, abre el formulario de nota de desarrollo. Si `VITE_SGI_API_URL` está vacío, el reporte no se monta.
 
 ## 🛣️ Rutas
 
@@ -168,3 +173,13 @@ Este proyecto es propiedad de Greenborn.
 ---
 
 Desarrollado con ❤️ por Greenborn - 2025
+
+## 🧪 Tests e2e
+
+Playwright (solo chromium), con la API simulada por `page.route`: no usan el backend, el SSO ni producción.
+
+```bash
+npm run test:e2e
+```
+
+Levanta `npm run dev` (puerto 5177) o reutiliza el que ya esté corriendo. Cubre: home y lista, ruta inexistente, modal de votar (abrir/cancelar), confirmación de voto (confirmar y cancelar), cierre con Escape de "Confirmá tu voto" (cancela el voto pendiente), compartir y cancelar la eliminación.

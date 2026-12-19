@@ -2,8 +2,16 @@
 import { RouterView } from 'vue-router'
 import NavBar from '@/components/layout/NavBar.vue'
 import AvisoCookies from '@/components/AvisoCookies.vue'
+import { ModalContainer } from '@greenborn/vue-greenborn-modal-manager'
+import '@greenborn/vue-greenborn-modal-manager/style.css'
+import { ReporteContextual } from '@greenborn/vue-greenborn-reporte-contextual'
+import '@greenborn/vue-greenborn-reporte-contextual/style.css'
+import { version as appVersion } from '../package.json'
 
 const year = new Date().getFullYear()
+// Base del backend del SGI donde se registran las notas de desarrollo (sin /api).
+// Sin valor, el reporte contextual no se monta.
+const sgiApiUrl = import.meta.env.VITE_SGI_API_URL
 
 // El href #contenido chocaría con el router por hash: se mueve el foco a mano
 const irAlContenido = () => {
@@ -39,6 +47,13 @@ const irAlContenido = () => {
         </p>
       </div>
     </footer>
+    <ModalContainer />
+    <ReporteContextual
+      v-if="sgiApiUrl"
+      :api-base-url="sgiApiUrl"
+      :version="appVersion"
+      slug-proyecto="aplicacion_de_encuesta_encuestatop"
+    />
   </div>
 </template>
 
