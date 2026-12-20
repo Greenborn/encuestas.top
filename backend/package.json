@@ -21,7 +21,7 @@
   "license": "ISC",
   "dependencies": {
     "@greenborn/express-greenborn-sgi-eventos": "^0.1.0",
-    "@greenborn/express-greenborn-sso-back": "^1.14.0",
+    "@greenborn/express-greenborn-sso-back": "^1.17.0",
     "axios": "^1.6.2",
     "chartjs-node-canvas": "^5.0.0",
     "cookie-parser": "^1.4.7",
