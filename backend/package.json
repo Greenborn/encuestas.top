@@ -9,6 +9,7 @@
     "migrate": "knex migrate:latest",
     "rollback": "knex migrate:rollback",
     "seed": "knex seed:run",
+    "admin": "node scripts/admin.js",
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "keywords": [

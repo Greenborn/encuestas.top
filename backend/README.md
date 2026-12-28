@@ -103,7 +103,7 @@ PUT    /api/encuestas/:id/opciones/:opcionId # Actualizar opción
 DELETE /api/encuestas/:id/opciones/:opcionId # Eliminar opción
 ```
 
-Las encuestas se crean con entre 2 y 10 opciones en todos los modos. Borrar una opción que ya tiene votos o cambiarle el texto responde `400 OPTION_HAS_VOTES` (el color sí se puede cambiar).
+Las encuestas se crean con al menos 2 opciones en todos los modos, sin máximo (el cuerpo del pedido admite hasta 100 KB). Borrar una opción que ya tiene votos o cambiarle el texto responde `400 OPTION_HAS_VOTES` (el color sí se puede cambiar).
 
 ### 🗳️ Votación
 ```

@@ -1,9 +1,18 @@
 <script setup>
+import { ref, onBeforeUnmount } from 'vue'
 import { Search, PlusCircle, Vote, Share2, ShieldCheck, ArrowRight } from 'lucide-vue-next'
 import EncuestasExplorer from '@/components/EncuestasExplorer.vue'
+import FeedEncuestas from '@/components/FeedEncuestas.vue'
 import ResultBar from '@/components/ui/ResultBar.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { OPTION_COLORS } from '@/utils/helpers'
+
+// En celular el listado corto se reemplaza por el feed con scroll infinito
+const consulta = window.matchMedia('(max-width: 575.98px)')
+const esCelular = ref(consulta.matches)
+const alCambiar = (e) => { esCelular.value = e.matches }
+consulta.addEventListener('change', alCambiar)
+onBeforeUnmount(() => consulta.removeEventListener('change', alCambiar))
 
 // Encuesta ilustrativa: solo para mostrar cómo se ve, no son datos reales.
 const ejemplo = [
@@ -60,7 +69,8 @@ const ejemplo = [
 
     <section class="explorer-section">
       <div class="container">
-        <EncuestasExplorer compact />
+        <FeedEncuestas v-if="esCelular" />
+        <EncuestasExplorer v-else compact />
       </div>
     </section>
 

@@ -54,6 +54,22 @@ async function guardarPortada(buffer) {
   return nombre;
 }
 
+// Retirada por moderación: los archivos pasan a una subcarpeta que no se sirve, sin borrarlos
+const DIR_RETIRADAS = '.retiradas';
+async function moverPortada(nombre, ocultar) {
+  if (!/^[0-9a-f]{32}$/.test(nombre || '')) return;
+  const retiradas = path.join(directorio(), DIR_RETIRADAS);
+  await fs.mkdir(retiradas, { recursive: true });
+  await Promise.all(Object.keys(VARIANTES).map((v) => {
+    const publico = archivo(nombre, v);
+    const oculto = path.join(retiradas, path.basename(publico));
+    return fs.rename(ocultar ? publico : oculto, ocultar ? oculto : publico)
+      .catch((e) => { if (e.code !== 'ENOENT') throw e; });
+  }));
+}
+const ocultarPortada = (nombre) => moverPortada(nombre, true);
+const restaurarPortada = (nombre) => moverPortada(nombre, false);
+
 async function borrarPortada(nombre) {
   if (!/^[0-9a-f]{32}$/.test(nombre || '')) return;
   await Promise.all(Object.keys(VARIANTES).map((v) =>
@@ -61,4 +77,4 @@ async function borrarPortada(nombre) {
   ));
 }
 
-module.exports = { VARIANTES, ImagenInvalida, directorio, guardarPortada, borrarPortada };
+module.exports = { VARIANTES, ImagenInvalida, directorio, guardarPortada, borrarPortada, ocultarPortada, restaurarPortada };

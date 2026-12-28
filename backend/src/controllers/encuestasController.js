@@ -11,7 +11,9 @@ const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, idVotanteInvitacion }
 const { votanteInvitado, cuentaUsoInvitacion } = require('../auth/privacidad');
 
 const eventosSgi = require('../utils/eventosSgi');
+const { registrar, registrarSinFallar } = require('../legal/registro');
 const { borrarPortada } = require('../utils/portadas');
+const Aportes = require('./aportesController');
 
 const MODOS = ['google', 'anonima', 'invitacion'];
 
@@ -92,11 +94,11 @@ class EncuestasController {
       const { titulo, descripcion, fecha_finalizacion, opciones } = req.body;
       const modo = req.modoEncuesta;
 
-      if (!(Array.isArray(opciones) && opciones.length >= 2 && opciones.length <= 10)) {
+      if (!(Array.isArray(opciones) && opciones.length >= 2)) {
         return res.status(400).json({
           success: false,
           message: 'Datos de entrada inválidos',
-          errors: [{ msg: 'Debe haber entre 2 y 10 opciones', path: 'opciones', location: 'body' }]
+          errors: [{ msg: 'Debe haber al menos 2 opciones', path: 'opciones', location: 'body' }]
         });
       }
 
@@ -116,6 +118,8 @@ class EncuestasController {
           id_usuario,
           modo,
           privada: req.body.privada === true,
+          comentarios: req.body.comentarios || 'no',
+          opciones_abiertas: req.body.opciones_abiertas === true,
           requiere_google: modo === 'invitacion' && req.body.requiere_google === true,
           fecha_finalizacion: fecha_finalizacion ? new Date(fecha_finalizacion) : null,
           resultado_preliminar: JSON.stringify({})
@@ -134,6 +138,11 @@ class EncuestasController {
           texto_opcion: opcion.texto_opcion,
           color: opcion.color || '#007bff'
         })));
+
+        await registrar('encuesta_creada', {
+          req, trx, id_encuesta, id_usuario, modo,
+          titulo, descripcion, opciones: opciones.map((o) => o.texto_opcion)
+        });
 
         await trx.commit();
 
@@ -186,6 +195,7 @@ class EncuestasController {
       // mias=1: solo las de la cuenta o de las identidades anónimas de quien consulta
       const propios = [...(userId ? [String(userId)] : []), ...idsAnonimos(req)];
       const filtrar = (consulta) => {
+        consulta.where('encuesta.retirada', false);
         // Las privadas nunca salen en el listado público, solo entre las propias
         if (req.query.mias === '1') consulta.whereIn('encuesta.id_usuario', propios);
         else consulta.where('encuesta.privada', false);
@@ -235,12 +245,25 @@ class EncuestasController {
         }
       }
 
+      // Opciones propuestas sin resolver (solo se informa a quien creó la encuesta)
+      const porRevisar = new Map();
+      if (ids.length) {
+        const filas = await db('opcion_propuesta')
+          .select('id_encuesta')
+          .count('* as n')
+          .whereIn('id_encuesta', ids)
+          .where('estado', 'pendiente')
+          .groupBy('id_encuesta');
+        for (const f of filas) porRevisar.set(f.id_encuesta, Number(f.n));
+      }
+
       const encuestasConEstado = encuestas.map((encuesta) => {
         const estado = EncuestasController.estadoVisitante(req, encuesta, hashes, (idUsr) => votadas.has(`${encuesta.id_encuesta}:${idUsr}`));
         return {
           ...sinIdUsuario(encuesta),
           resultado_preliminar: conPorcentajeNumerico(encuesta.resultado_preliminar),
           ...estado,
+          ...(estado.es_propietario ? { aportes_pendientes: porRevisar.get(encuesta.id_encuesta) || 0 } : {}),
           opciones: opcionesPorEncuesta.get(encuesta.id_encuesta) || []
         };
       });
@@ -322,6 +345,7 @@ class EncuestasController {
         data: {
           ...sinIdUsuario(visible),
           ...estado,
+          ...(await Aportes.resumen(req, encuesta, estado.es_propietario)),
           resultados_ocultos: oculto
         }
       });
@@ -365,6 +389,7 @@ class EncuestasController {
         .del();
       if (borradas) await borrarPortada(encuesta.portada);
       if (borradas && contenido) eventosSgi.encuestaEliminada(contenido);
+      if (borradas) await registrarSinFallar('encuesta_eliminada', { req, id_encuesta: id, contenido });
 
       res.json({
         success: true,
@@ -559,6 +584,16 @@ class EncuestasController {
         .isBoolean({ strict: true })
         .withMessage('privada debe ser verdadero o falso'),
 
+      body('comentarios')
+        .optional()
+        .isIn(['no', 'publicos', 'registrados'])
+        .withMessage('Opción de comentarios inválida'),
+
+      body('opciones_abiertas')
+        .optional()
+        .isBoolean({ strict: true })
+        .withMessage('opciones_abiertas debe ser verdadero o falso'),
+
       body('requiere_google')
         .optional()
         .isBoolean({ strict: true })
@@ -566,8 +601,8 @@ class EncuestasController {
 
       body('opciones')
         .optional()
-        .isArray({ min: 2, max: 10 })
-        .withMessage('Debe haber entre 2 y 10 opciones'),
+        .isArray({ min: 2 })
+        .withMessage('Debe haber al menos 2 opciones'),
       
       body('opciones.*.texto_opcion')
         .if(body('opciones').exists())

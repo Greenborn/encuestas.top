@@ -7,7 +7,7 @@ class EstadisticasController {
   static async obtenerEstadisticasGenerales(req, res) {
     try {
       // Total de encuestas
-      const totalEncuestas = await db('encuesta').count('id_encuesta as count').first();
+      const totalEncuestas = await db('encuesta').where('retirada', false).count('id_encuesta as count').first();
       
       // Total de votos
       const totalVotos = await db('voto_encuesta').count('id as count').first();
@@ -18,6 +18,7 @@ class EstadisticasController {
         .count('voto_encuesta.id as total_votos')
         .leftJoin('voto_encuesta', 'encuesta.id_encuesta', 'voto_encuesta.id_encuesta')
         .where('encuesta.privada', false)
+        .where('encuesta.retirada', false)
         .groupBy('encuesta.id_encuesta', 'encuesta.titulo', 'encuesta.descripcion')
         .orderBy('total_votos', 'desc')
         .limit(10);
@@ -26,6 +27,7 @@ class EstadisticasController {
       const encuestasRecientes = await db('encuesta')
         .select('id_encuesta', 'titulo', 'descripcion', 'fecha_creacion')
         .where('privada', false)
+        .where('retirada', false)
         .orderBy('fecha_creacion', 'desc')
         .limit(10);
 
@@ -72,7 +74,7 @@ class EstadisticasController {
         .where('id_encuesta', id)
         .first();
 
-      if (!encuesta) {
+      if (!encuesta || encuesta.retirada) {
         return res.status(404).json({
           success: false,
           message: 'Encuesta no encontrada'
@@ -177,6 +179,7 @@ class EstadisticasController {
         .count('voto_encuesta.id as total_votos')
         .leftJoin('voto_encuesta', 'encuesta.id_encuesta', 'voto_encuesta.id_encuesta')
         .where('encuesta.id_usuario', userId)
+        .where('encuesta.retirada', false)
         .groupBy('encuesta.id_encuesta', 'encuesta.titulo', 'encuesta.fecha_creacion')
         .orderBy('total_votos', 'desc')
         .limit(5);
@@ -187,6 +190,7 @@ class EstadisticasController {
         .join('encuesta', 'voto_encuesta.id_encuesta', 'encuesta.id_encuesta')
         .join('opcion_encuesta', 'voto_encuesta.id_opcion', 'opcion_encuesta.id_opcion')
         .where('voto_encuesta.id_usuario', userId)
+        .where('encuesta.retirada', false)
         .orderBy('voto_encuesta.fecha_creacion', 'desc')
         .limit(10);
 

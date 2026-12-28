@@ -160,6 +160,9 @@ const dibujarFondo = (ctx, img, W, H) => {
 // Márgenes de la imagen: MARGEN es el fondo visible y RELLENO el aire dentro de cada zona blanca
 const MARGEN = 24
 const RELLENO = 24
+const ANCHO = 900
+const ALTO_MAXIMO = 16000
+const TRAMO_FONDO = 1200
 
 const punto = (ctx, x, y, color) => {
   ctx.fillStyle = color
@@ -171,13 +174,13 @@ const punto = (ctx, x, y, color) => {
 // Zona blanca rectangular detrás de un contenido que ocupa de y a y + alto
 const zona = (ctx, y, alto) => {
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(MARGEN, y - RELLENO, ctx.canvas.width - MARGEN * 2, alto + RELLENO * 2)
+  ctx.fillRect(MARGEN, y - RELLENO, ANCHO - MARGEN * 2, alto + RELLENO * 2)
 }
 
 // Lienzo común: fondo, título y total. altoCuerpo es lo que ocupa el gráfico debajo
 const crearLienzo = (fondo, altoCuerpo) => {
   const { ink, ink2, font } = estilosImagen()
-  const W = 900, pad = MARGEN + RELLENO, lineaTitulo = 42
+  const W = ANCHO, pad = MARGEN + RELLENO, lineaTitulo = 42
   const c = document.createElement('canvas')
   const ctx = c.getContext('2d')
   const fontTitulo = `800 32px ${font}`
@@ -186,12 +189,26 @@ const crearLienzo = (fondo, altoCuerpo) => {
   const altoTitulo = titulo.length ? titulo.length * lineaTitulo + 12 : 0
   const altoEncabezado = altoTitulo + 28
   const inicio = pad + altoEncabezado + RELLENO * 2 + MARGEN
-  c.width = W
-  c.height = inicio + altoCuerpo + pad
+  const alto = inicio + altoCuerpo + pad
+  // Los navegadores no exportan lienzos enormes: con muchas opciones la imagen se achica
+  const escala = Math.min(1, ALTO_MAXIMO / alto)
+  c.width = Math.round(W * escala)
+  c.height = Math.round(alto * escala)
+  ctx.scale(escala, escala)
 
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, W, c.height)
-  if (fondo) dibujarFondo(ctx, fondo, W, c.height)
+  ctx.fillRect(0, 0, W, alto)
+  // En imágenes muy altas la portada se repite por tramos, para no ampliarla hasta que no se reconozca
+  for (let y = 0; fondo && y < alto; y += TRAMO_FONDO) {
+    ctx.save()
+    ctx.translate(0, y)
+    ctx.beginPath()
+    ctx.rect(0, 0, W, alto <= TRAMO_FONDO * 2 ? alto : TRAMO_FONDO)
+    ctx.clip()
+    dibujarFondo(ctx, fondo, W, alto <= TRAMO_FONDO * 2 ? alto : TRAMO_FONDO)
+    ctx.restore()
+    if (alto <= TRAMO_FONDO * 2) break
+  }
   if (fondo) zona(ctx, pad, altoEncabezado)
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'

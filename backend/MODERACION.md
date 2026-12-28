@@ -1,4 +1,44 @@
-# Retirar una encuesta (moderación)
+# Moderación
+
+Criterios y plazos: `frontend/public/reglamento.html` (publicado en `/reglamento.html`).
+
+## Designar moderadores (por SSH)
+
+Desde tu máquina, con la configuración de `deploy/deploy.config.json`:
+
+```bash
+./deploy/admin.sh agregar correo@gmail.com   # o el id de la cuenta
+./deploy/admin.sh listar
+./deploy/admin.sh quitar correo@gmail.com
+```
+
+Dentro del servidor: `cd backend && NODE_ENV=production npm run admin -- agregar correo@gmail.com`.
+
+Al ingresar con esa cuenta aparece **Moderación** en el menú (`/#/moderacion`): denuncias, ocultar o restaurar comentarios, suspender autores y retirar o restaurar encuestas. Retirar no borra nada; es la vía normal.
+
+## Registro legal
+
+Tabla `registro_legal`: solo se agregan filas, encadenadas por hash. No incluye votos.
+
+Cada voto guarda su IP en `voto_encuesta.ip` (se borra con la encuesta; los votos anteriores no la tienen). Para revisar abusos:
+
+```sql
+SELECT ip, COUNT(*) AS votos FROM voto_encuesta WHERE id_encuesta = 123 GROUP BY ip ORDER BY votos DESC;
+```
+
+```bash
+./deploy/admin.sh verificar                         # integridad de la cadena
+./deploy/admin.sh exportar --encuesta 123 > r.json  # ante un oficio judicial
+./deploy/admin.sh purgar --antes 2027-01-01         # muestra; borra con --confirmar (mínimo 3 años)
+```
+
+- La cadena detecta cambios fila por fila, pero quien tenga acceso total a la base puede rehacerla. Guardá cada tanto una exportación fuera del servidor.
+- El puerto solo se registra si el proxy lo envía. En nginx: `proxy_set_header X-Real-Port $remote_port;` (sirve para identificar a alguien detrás de CGNAT).
+- No purgues filas vinculadas a un reclamo o causa abierta.
+
+# Borrado definitivo de una encuesta (por SQL)
+
+Usalo solo si hay obligación de eliminar (orden judicial o material que no se puede conservar en el sitio). En lo demás, retirala desde el panel.
 
 Para quien administra el servidor. Las denuncias llegan a: luciano.n.vega@gmail.com.
 
@@ -62,4 +102,4 @@ Quien creó la encuesta puede volver a subir una imagen; si reincide, retirá la
    rm backend/public/graficos/grafico_encuesta_123.png
    ```
 
-6. Anotar fecha, id y motivo, y responder a quien denunció. No se guarda la IP de nadie: no hay forma de identificar a quien creó una encuesta anónima.
+6. Anotar fecha, id y motivo, y responder a quien denunció. La publicación queda en el registro legal (con IP) para las encuestas creadas desde esta versión; las anteriores no tienen ese dato.

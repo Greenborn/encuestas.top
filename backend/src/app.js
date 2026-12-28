@@ -11,6 +11,7 @@ const encuestasRoutes = require('./routes/encuestas');
 const anonimoRoutes = require('./routes/anonimo');
 const usuariosRoutes = require('./routes/usuarios');
 const estadisticasRoutes = require('./routes/estadisticas');
+const moderacionRoutes = require('./routes/moderacion');
 
 // Importar middlewares
 const { directorio: directorioPortadas } = require('./utils/portadas');
@@ -51,6 +52,7 @@ app.use(cors(corsOptions));
 // muchas imágenes). El nombre cambia con cada subida, por eso se cachean como inmutables.
 app.use('/api/portadas', express.static(directorioPortadas(), {
   index: false,
+  dotfiles: 'deny', // .retiradas: imágenes retiradas por moderación
   immutable: true,
   maxAge: '30d',
   // helmet pone same-origin: la web está en otro origen que la API
@@ -88,6 +90,7 @@ app.use('/api/encuestas', encuestasRoutes);
 app.use('/api/anonimo', anonimoRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/estadisticas', estadisticasRoutes);
+app.use('/api/moderacion', moderacionRoutes);
 
 // Ruta para manejar endpoints no encontrados
 app.use('*', (req, res) => {

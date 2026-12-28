@@ -93,7 +93,23 @@ export const OPTION_COLORS = [
 export function nextColor(usados = []) {
   const set = new Set(usados.map(c => String(c).toLowerCase()))
   const libre = OPTION_COLORS.find(c => !set.has(c.toLowerCase()))
-  return libre || OPTION_COLORS[usados.length % OPTION_COLORS.length]
+  if (libre) return libre
+  let n = usados.length
+  while (set.has(colorGenerado(n).toLowerCase()) && n < usados.length + 100) n++
+  return colorGenerado(n)
+}
+
+// Más opciones que la paleta: tonos separados por el ángulo áureo, alternando luminosidad.
+// Misma lógica que backend/src/utils/colores.js.
+function colorGenerado(n) {
+  const h = (n * 137.508) % 360
+  const l = [0.42, 0.56, 0.32][n % 3]
+  const a = 0.6 * Math.min(l, 1 - l)
+  const canal = (k) => {
+    const x = (k + h / 30) % 12
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(x - 3, 9 - x, 1)))).toString(16).padStart(2, '0')
+  }
+  return `#${canal(0)}${canal(8)}${canal(4)}`.toUpperCase()
 }
 
 // Modo de la encuesta: ausente o 'google' => pide cuenta; cualquier otro valor se trata como sin cuenta

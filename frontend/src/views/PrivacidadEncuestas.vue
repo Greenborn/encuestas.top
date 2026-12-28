@@ -105,8 +105,14 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
       <section aria-labelledby="p-ip">
         <h2 id="p-ip">Qué pasa con la dirección IP</h2>
         <p>
-          La dirección IP se usa en la memoria del servidor para limitar abusos (por ejemplo, demasiados votos o
-          identidades desde la misma red). No se guarda junto al voto en la base de datos.
+          <strong>Se registra, pero no se muestra.</strong> Cada voto se guarda junto con la dirección IP desde la que
+          se emitió, para diferenciar votos y limitar abusos. También queda la IP en el
+          <a href="/reglamento.html#registro">registro legal</a> cuando creás, cambiás o borrás una encuesta.
+        </p>
+        <p>
+          La IP no se muestra a otros usuarios, ni a quien creó la encuesta, ni en el panel de moderación. Solo puede
+          consultarla quien administra el servidor, que también puede relacionarla con la opción votada. La IP del voto
+          se conserva mientras exista el voto y se borra al eliminar la encuesta.
         </p>
       </section>
 

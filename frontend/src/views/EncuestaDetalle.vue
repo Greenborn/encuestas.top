@@ -6,7 +6,9 @@ import encuestasService from '@/services/encuestasService'
 import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
 import { esModoInvitacion, isExpired, formatDateShort, textoCierre, esModoGoogle, TEXTO_ANON_RESULTADOS } from '@/utils/helpers'
 import { mensajeError } from '@/utils/errores'
-import { mailtoDenuncia } from '@/utils/contacto'
+import Comentarios from '@/components/Comentarios.vue'
+import AportesOpciones from '@/components/AportesOpciones.vue'
+import DenunciaModal from '@/components/DenunciaModal.vue'
 import { TIPOS_PORTADA, errorArchivoPortada, reducirImagen, urlPortada } from '@/utils/portadas'
 import RecortePortadaModal from '@/components/RecortePortadaModal.vue'
 import BarraProgreso from '@/components/ui/BarraProgreso.vue'
@@ -158,6 +160,11 @@ const cargarDatos = async ({ silencioso = false } = {}) => {
     if (seq !== cargaSeq) return
     console.error('Error cargando encuesta:', err)
     if (!silencioso) encuesta.value = null
+    if (err?.response?.status === 410) {
+      encuesta.value = null
+      error.value = 'Esta encuesta fue retirada por moderación.'
+      return
+    }
     error.value = err?.response?.status === 404
       ? 'No encontramos esta encuesta. Puede que se haya eliminado o que el enlace esté incompleto.'
       : 'No pudimos cargar la encuesta. Revisá tu conexión e intentá de nuevo.'
@@ -182,6 +189,8 @@ const resetEstado = () => {
   errorVotoPendiente.value = null
   errorPortada.value = ''
 }
+
+const denunciar = () => mostrar_modal(DenunciaModal, 'Denunciar esta encuesta', { idEncuesta: encuesta.value.id_encuesta })
 
 const handleVotar = () => {
   mostrar_modal(VotarModal, 'Votar', {
@@ -435,6 +444,9 @@ const cancelarVotoPendiente = () => {
               Esta encuesta ya cerró y no se puede votar.{{ ocultos ? '' : ' Podés ver los resultados finales.' }}
             </p>
 
+            <AportesOpciones :encuesta="encuesta" :invitacion="invitacion" :cerrada="cerrada"
+              @cambio="cargarDatos({ silencioso: true })" />
+
             <h2 class="detalle-resultados">Resultados</h2>
             <p v-if="!esGoogle && !porInvitacion" class="detalle-orientativo"><Info :size="18" aria-hidden="true" />{{ TEXTO_ANON_RESULTADOS }}</p>
 
@@ -445,8 +457,11 @@ const cancelarVotoPendiente = () => {
               :opciones="encuesta.opciones" :titulo="encuesta.titulo" :portada="encuesta.portada" :recorte="encuesta.portada_recorte" v-model:vista="vistaGrafico" />
             <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
+            <Comentarios :id-encuesta="encuesta.id_encuesta" />
             <p class="detalle-denuncia">
-              <a :href="mailtoDenuncia(encuesta.id_encuesta)">Denunciar esta encuesta</a>
+              <button type="button" class="btn btn-link p-0" @click="denunciar">Denunciar esta encuesta</button>
+              <span> · </span>
+              <a href="/reglamento.html" target="_blank" rel="noopener">Reglamento</a>
               <template v-if="!esGoogle">
                 <span> · </span>
                 <router-link to="/privacidad-encuestas">{{ porInvitacion ? 'Privacidad en encuestas por invitación' : 'Privacidad en encuestas sin cuenta' }}</router-link>

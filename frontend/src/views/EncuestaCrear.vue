@@ -12,7 +12,6 @@ import { mensajeError, codigoError } from '@/utils/errores'
 import { nextColor, isValidHexColor } from '@/utils/helpers'
 import { TIPOS_PORTADA, errorArchivoPortada, reducirImagen } from '@/utils/portadas'
 
-const MAX_OPCIONES = 10
 const MIN_OPCIONES = 2
 const MAX_DIAS_ANONIMA = 90
 const KEY_BORRADOR = 'encuestas_top_borrador'
@@ -40,6 +39,8 @@ const sinCuenta = computed(() => modoEfectivo.value === 'anonima' || (esInvitaci
 const cantidadInvitaciones = ref(10)
 const requiereGoogle = ref(false)
 const privada = ref(false)
+const comentarios = ref('no')
+const opcionesAbiertas = ref(false)
 const anonDeshabilitada = ref(false)
 const sesionVencida = ref(false)
 
@@ -87,10 +88,7 @@ const elegirPortada = (evento) => {
 }
 onBeforeUnmount(quitarPortada)
 
-const puedeAgregar = computed(() => opciones.value.length < MAX_OPCIONES)
-
 const agregarOpcion = async () => {
-  if (!puedeAgregar.value) return
   opciones.value.push(nuevaOpcion(opciones.value.map(o => o.color)))
   aviso.value = `Opción ${opciones.value.length} agregada`
   await nextTick()
@@ -129,6 +127,8 @@ const guardarBorrador = (modoGuardado = modo.value) => {
       cantidad: cantidadInvitaciones.value,
       requiereGoogle: requiereGoogle.value,
       privada: privada.value,
+      comentarios: comentarios.value,
+      opcionesAbiertas: opcionesAbiertas.value,
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }))
   } catch { /* almacenamiento no disponible: se sigue sin borrador */ }
@@ -148,7 +148,7 @@ const restaurarBorrador = () => {
     }
     if (Array.isArray(b.opciones) && b.opciones.length >= MIN_OPCIONES) {
       const lista = []
-      b.opciones.slice(0, MAX_OPCIONES).forEach(o => {
+      b.opciones.forEach(o => {
         lista.push({
           uid: ++seq,
           texto_opcion: String(o?.texto_opcion || '').slice(0, 255),
@@ -161,6 +161,8 @@ const restaurarBorrador = () => {
     if (Number.isInteger(b.cantidad)) cantidadInvitaciones.value = b.cantidad
     requiereGoogle.value = b.requiereGoogle === true
     privada.value = b.privada === true
+    opcionesAbiertas.value = b.opcionesAbiertas === true
+    if (['publicos', 'registrados'].includes(b.comentarios)) comentarios.value = b.comentarios
     recuperado.value = true
   } catch { /* borrador ilegible: se descarta */ }
 }
@@ -253,6 +255,8 @@ const handleSubmit = async () => {
       fecha_finalizacion: cierreLocal(formData.value.fecha_finalizacion).toISOString(),
       modo: modoEfectivo.value,
       privada: privada.value,
+      comentarios: comentarios.value,
+      opciones_abiertas: opcionesAbiertas.value,
       ...(esInvitacion.value ? { cantidad_invitaciones: cantidadInvitaciones.value, requiere_google: requiereGoogle.value } : {}),
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }
@@ -353,6 +357,15 @@ const handleCancelar = () => {
           <label for="privada" class="form-check-label"><strong>Encuesta privada</strong></label>
           <div id="privada-ayuda" class="form-text">No aparece en el listado público y los resultados solo los ven quienes votaron y vos. Cualquiera que tenga el enlace puede ver la pregunta{{ esInvitacion ? '' : ' y votar' }}. El equipo de Greenborn puede revisarla para <router-link to="/privacidad-encuestas" target="_blank">moderar el uso indebido</router-link>.</div>
         </div>
+        <div class="mb-4">
+          <label for="comentarios" class="form-label"><strong>Comentarios</strong></label>
+          <select id="comentarios" v-model="comentarios" class="form-select" aria-describedby="comentarios-ayuda">
+            <option value="no">Sin comentarios</option>
+            <option value="publicos">Públicos: cualquiera puede leerlos</option>
+            <option value="registrados">Ocultos: solo quienes ingresan</option>
+          </select>
+          <div id="comentarios-ayuda" class="form-text">Para comentar hay que ingresar con Google y cada comentario muestra el nombre de su autor. Ver el <a href="/reglamento.html" target="_blank" rel="noopener">reglamento</a>.</div>
+        </div>
         <div v-if="!logueado" class="alert alert-info mb-4" role="note">
           <p class="mb-2">No necesitás cuenta. Vas a poder administrarla solo desde este navegador. Los resultados de las encuestas sin cuenta son orientativos y duran hasta {{ MAX_DIAS_ANONIMA }} días.</p>
           <button type="button" class="btn btn-outline-primary btn-sm" @click="ingresarConGoogle">
@@ -432,7 +445,7 @@ const handleCancelar = () => {
 
         <fieldset class="mb-4 opciones">
           <legend class="form-label">Opciones</legend>
-          <p class="form-text mb-3">Entre {{ MIN_OPCIONES }} y {{ MAX_OPCIONES }} opciones. El color identifica cada opción en los resultados.</p>
+          <p class="form-text mb-3">Al menos {{ MIN_OPCIONES }} opciones. El color identifica cada opción en los resultados.</p>
 
           <ul class="opciones-lista">
             <li v-for="(opcion, index) in opciones" :key="opcion.uid" class="opcion-item">
@@ -492,14 +505,17 @@ const handleCancelar = () => {
           <button
             type="button"
             class="btn btn-outline-primary"
-            :disabled="!puedeAgregar"
             @click="agregarOpcion"
           >
             <Plus :size="18" aria-hidden="true" />
             Agregar opción
           </button>
-          <p v-if="!puedeAgregar" class="form-text mt-2 mb-0">Llegaste al máximo de {{ MAX_OPCIONES }} opciones.</p>
           <span class="visually-hidden" role="status" aria-live="polite">{{ aviso }}</span>
+          <div class="form-check mt-3">
+            <input id="opciones_abiertas" v-model="opcionesAbiertas" type="checkbox" class="form-check-input" aria-describedby="opciones-abiertas-ayuda">
+            <label for="opciones_abiertas" class="form-check-label">Permitir que usuarios registrados propongan opciones</label>
+            <div id="opciones-abiertas-ayuda" class="form-text">Quien ingrese con Google podrá proponer una opción. No se publica hasta que la apruebes; te avisamos en la encuesta.</div>
+          </div>
         </fieldset>
 
         <BarraProgreso v-if="progresoPortada !== null" :valor="progresoPortada" class="mb-3" />

@@ -23,6 +23,8 @@ async function generarGraficoResultados({ opciones, tipo = 'pie', width = 600, h
     options: {
       plugins: {
         legend: {
+          // Con muchas opciones la leyenda no deja lugar al gráfico
+          display: opciones.length <= 10,
           position: 'bottom',
           labels: {
             padding: 15,

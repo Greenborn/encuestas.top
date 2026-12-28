@@ -63,6 +63,9 @@ const puedeVotar = computed(() => {
       <span class="encuesta-card-meta"><CalendarClock :size="16" aria-hidden="true" />{{ textoCierre(encuesta.fecha_finalizacion) }}</span>
     </div>
 
+    <p v-if="encuesta.aportes_pendientes" class="mb-2">
+      <span class="badge text-bg-warning">{{ encuesta.aportes_pendientes === 1 ? '1 opción propuesta por revisar' : `${encuesta.aportes_pendientes} opciones propuestas por revisar` }}</span>
+    </p>
     <h3 class="encuesta-card-title">{{ encuesta.titulo }}</h3>
     <p v-if="encuesta.descripcion" class="encuesta-card-desc">{{ encuesta.descripcion }}</p>
 

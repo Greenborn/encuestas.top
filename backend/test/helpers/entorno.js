@@ -49,7 +49,9 @@ function crearSsoFalso() {
       res.end(JSON.stringify(body));
     };
     if (!valido) return enviar(401, { success: false, error: 'INVALID_TOKEN', require_reauth: true });
-    const user = { id: token.slice(3) };
+    // Como el SSO real: id, correo y nombre. Los ids "sinnombre..." simulan una cuenta sin nombre.
+    const id = token.slice(3);
+    const user = id.startsWith('sinnombre') ? { id } : { id, name: `Persona ${id}`, email: `${id}@example.com` };
     if (req.url.startsWith('/auth/verify')) {
       return enviar(200, { success: true, data: { valid: true, user } });
     }

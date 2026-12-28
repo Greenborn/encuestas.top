@@ -3,11 +3,27 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, X, LogIn, LogOut } from 'lucide-vue-next'
 import { isAuthenticated, getSessionData, getSSOLoginUrl, logout } from '../../session/sso'
+import apiClient from '../../config/axios'
 
 const router = useRouter()
 const isAuth = ref(false)
 const userPhoto = ref('')
 const menuOpen = ref(false)
+const esAdmin = ref(false)
+let adminConsultado = null // token para el que ya se preguntó: la navegación dispara el evento cada vez
+
+const actualizarAdmin = async () => {
+  const token = isAuthenticated() ? getSessionData().token : null
+  if (token === adminConsultado) return
+  adminConsultado = token
+  esAdmin.value = false
+  if (!token) return
+  try {
+    esAdmin.value = !!(await apiClient.get('/moderacion/yo')).data.data.es_admin
+  } catch {
+    adminConsultado = null
+  }
+}
 
 const updateAuthStatus = () => {
   isAuth.value = isAuthenticated()
@@ -17,6 +33,7 @@ const updateAuthStatus = () => {
   userPhoto.value = user && user.profile_img_base64
     ? `data:image/jpeg;base64,${user.profile_img_base64}`
     : ''
+  actualizarAdmin()
 }
 
 const closeMenu = () => { menuOpen.value = false }
@@ -85,6 +102,7 @@ onUnmounted(() => {
             <a href="#/encuestas/nueva" class="nav-item-link" :class="{ active: $route.path === '/encuestas/nueva' }" @click.prevent="handleCreateEncuesta">Crear encuesta</a>
           </li>
           <li><router-link to="/mis-encuestas" active-class="active" class="nav-item-link" @click="closeMenu">Mis encuestas</router-link></li>
+          <li v-if="esAdmin"><router-link to="/moderacion" active-class="active" class="nav-item-link" @click="closeMenu">Moderación</router-link></li>
         </ul>
         <div class="nav-session">
           <button v-if="!isAuth" type="button" class="btn btn-primary" @click="handleLogin">

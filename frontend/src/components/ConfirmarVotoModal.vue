@@ -6,6 +6,7 @@
       <span class="cv-texto">{{ opcion.texto_opcion }}</span>
     </div>
     <p class="cv-nota mb-0">Después no vas a poder cambiarlo.</p>
+    <p class="form-text">Al votar se registra tu dirección IP para evitar abusos; no se muestra en el sitio. <a href="/politica-privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</p>
     <div class="cv-footer">
       <button type="button" class="btn btn-outline-secondary" @click="onCancel">Cancelar</button>
       <button type="button" class="btn btn-primary" autofocus @click="onConfirm">Confirmar voto</button>

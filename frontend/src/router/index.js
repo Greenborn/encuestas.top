@@ -47,6 +47,12 @@ const routes = [
     meta: { title: 'Resultados de la encuesta' }
   },
   {
+    path: '/moderacion',
+    name: 'Moderacion',
+    component: () => import('@/views/Moderacion.vue'),
+    meta: { title: 'Moderación', requiresAuth: true }
+  },
+  {
     path: '/privacidad-encuestas',
     name: 'PrivacidadEncuestas',
     component: () => import('@/views/PrivacidadEncuestas.vue'),

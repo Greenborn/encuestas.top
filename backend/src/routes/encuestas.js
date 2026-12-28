@@ -6,16 +6,45 @@ const VotosController = require('../controllers/votosController');
 const PortadaController = require('../controllers/portadaController');
 const { authSesion, authSesionDiferida, authSesionOpcional } = require('../auth/sso');
 const { cargarAnon } = require('../auth/anonimo');
+const Comentarios = require('../controllers/comentariosController');
+const Aportes = require('../controllers/aportesController');
+const { comentarioLimiter, denunciaLimiter, aporteLimiter } = require('../middleware/socialLimiters');
+const db = require('../database/connection');
 const { votingLimiter, createPollLimiter, portadaLimiter } = require('../middleware/rateLimiter');
 const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimiter } = require('../middleware/anonLimiters');
 
 // Solo enteros positivos: la base convertiría "1abc" en 1
-for (const nombre of ['id', 'opcionId']) {
+for (const nombre of ['id', 'opcionId', 'comentarioId', 'propuestaId']) {
   router.param(nombre, (req, res, next, valor) => {
     if (/^[1-9]\d{0,9}$/.test(valor)) return next();
     return res.status(404).json({ success: false, message: 'No encontrado', error: 'NOT_FOUND' });
   });
 }
+
+// Retirada por moderación: ninguna ruta de la encuesta responde, ni siquiera a quien la creó
+// (así tampoco puede borrarla y destruir la prueba).
+router.param('id', async (req, res, next, id) => {
+  try {
+    const fila = await db('encuesta').select('retirada').where({ id_encuesta: id }).first();
+    if (!fila?.retirada) return next();
+    return res.status(410).json({ success: false, message: 'Esta encuesta fue retirada por moderación', error: 'POLL_REMOVED' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Comentarios y denuncias
+router.get('/:id/comentarios', authSesionOpcional, cargarAnon, Comentarios.listar);
+router.put('/:id/comentarios/configuracion', authSesionDiferida, cargarAnon, Comentarios.configurar);
+router.post('/:id/comentarios', authSesion, comentarioLimiter, Comentarios.crear);
+router.delete('/:id/comentarios/:comentarioId', authSesion, Comentarios.eliminar);
+router.post('/:id/denuncias', authSesionOpcional, denunciaLimiter, Comentarios.denunciar);
+
+// Opciones aportadas por usuarios registrados
+router.post('/:id/aportes', authSesion, cargarAnon, aporteLimiter, Aportes.crear);
+router.put('/:id/aportes/configuracion', authSesionDiferida, cargarAnon, Aportes.configurar);
+router.put('/:id/aportes/:propuestaId/aprobar', authSesionDiferida, cargarAnon, Aportes.aprobar);
+router.put('/:id/aportes/:propuestaId/rechazar', authSesionDiferida, cargarAnon, Aportes.rechazar);
 
 // Rutas de encuestas
 // Sesión diferida: con Authorization se valida igual que antes; sin él (o con 400/401) el

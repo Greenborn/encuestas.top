@@ -140,7 +140,8 @@ class VotosController {
             await trx('voto_encuesta').insert({
               id_opcion,
               id_encuesta: id,
-              id_usuario: votante.id_usuario
+              id_usuario: votante.id_usuario,
+              ip: req.ip || null
             });
             // Índice único (encuesta, usado_por): si la cuenta ya votó, ER_DUP_ENTRY revierte todo
             if (votante.cuenta) await trx('invitacion').where({ codigo: votante.codigo }).update({ usado_por: votante.cuenta });
@@ -379,6 +380,7 @@ class VotosController {
         .join('encuesta', 'voto_encuesta.id_encuesta', 'encuesta.id_encuesta')
         .join('opcion_encuesta', 'voto_encuesta.id_opcion', 'opcion_encuesta.id_opcion')
         .where('voto_encuesta.id_usuario', userId)
+        .where('encuesta.retirada', false)
         .orderBy('voto_encuesta.fecha_creacion', 'desc')
         .limit(limit)
         .offset(offset);
@@ -392,7 +394,7 @@ class VotosController {
       res.json({
         success: true,
         data: {
-          votos: votos.map(({ id_usuario, ...resto }) => resto),
+          votos: votos.map(({ id_usuario, ip, ...resto }) => resto),
           pagination: {
             page,
             limit,

@@ -5,6 +5,7 @@ const { body, validationResult } = require('express-validator');
 const { autorizarEscritura } = require('../auth/propiedad');
 const { puedeVerResultados } = require('../auth/privacidad');
 const eventosSgi = require('../utils/eventosSgi');
+const { registrarSinFallar } = require('../legal/registro');
 
 class OpcionesController {
 
@@ -48,20 +49,6 @@ class OpcionesController {
         });
       }
 
-      // Verificar límite de opciones (máximo 10)
-      const opcionesExistentes = await db('opcion_encuesta')
-        .where('id_encuesta', id)
-        .count('* as count')
-        .first();
-
-      if (opcionesExistentes.count >= 10) {
-        return res.status(400).json({
-          success: false,
-          message: 'Una encuesta no puede tener más de 10 opciones',
-          error: 'MAX_OPTIONS_EXCEEDED'
-        });
-      }
-
       // Crear la nueva opción
       const [id_opcion] = await db('opcion_encuesta').insert({
         id_encuesta: id,
@@ -70,6 +57,7 @@ class OpcionesController {
       });
 
       eventosSgi.encuestaModificada(id, { accion: 'opcion_agregada', despues: { id_opcion, texto_opcion, color } });
+      await registrarSinFallar('opcion_agregada', { req, id_encuesta: id, despues: texto_opcion });
       await VotosController.actualizarResultadoPreliminar(id);
 
       // Obtener la opción creada
@@ -213,6 +201,7 @@ class OpcionesController {
       }
 
       eventosSgi.encuestaModificada(id, { accion: 'opcion_eliminada', antes: eliminada });
+      await registrarSinFallar('opcion_eliminada', { req, id_encuesta: id, antes: eliminada.texto_opcion });
       await VotosController.actualizarResultadoPreliminar(id);
 
       res.json({
@@ -318,7 +307,10 @@ class OpcionesController {
         });
       }
 
-      if (cambio) eventosSgi.encuestaModificada(id, cambio);
+      if (cambio) {
+        eventosSgi.encuestaModificada(id, cambio);
+        await registrarSinFallar('opcion_actualizada', { req, id_encuesta: id, antes: cambio.antes, despues: cambio.despues });
+      }
       await VotosController.actualizarResultadoPreliminar(id);
 
       // Obtener la opción actualizada con conteo de votos

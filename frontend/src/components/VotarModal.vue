@@ -148,6 +148,8 @@ onMounted(cargarOpciones)
       </div>
     </form>
 
+    <p class="form-text mt-3 mb-0">Al votar se registra tu dirección IP para evitar abusos; no se muestra en el sitio. <a href="/politica-privacidad.html" target="_blank" rel="noopener">Privacidad</a>.</p>
+
     <div class="vm-footer">
       <button type="button" class="btn btn-outline-secondary" :disabled="loading" @click="cerrar">Cancelar</button>
       <button

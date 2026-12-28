@@ -101,7 +101,7 @@ router.get('/:id_encuesta', async (req, res) => {
   }
   try {
     const encuesta = await getEncuestaById(id_encuesta);
-    if (!encuesta) {
+    if (!encuesta || encuesta.retirada) {
       return res.status(404).send('Encuesta no encontrada');
     }
     // Renderizar HTML con metatags y redirección SEO friendly

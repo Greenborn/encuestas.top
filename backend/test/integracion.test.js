@@ -594,15 +594,16 @@ test('opciones: voto y borrado simultaneos nunca pierden un voto', async () => {
   }
 });
 
-test('crear con cuenta exige entre 2 y 10 opciones; fecha y descripcion siguen opcionales', async () => {
+test('crear con cuenta exige al menos 2 opciones, sin máximo; fecha y descripcion siguen opcionales', async () => {
   const n = navegador(ctx.base);
   const headers = conSesion('opciones-1');
   const crear = (extra) => n.pedir('POST', `/api/encuestas${Q}`, { cuerpo: { titulo: 'Con cuenta', modo: 'google', ...extra }, headers });
   const opc = (k) => Array.from({ length: k }, (_, i) => ({ texto_opcion: `o${i}` }));
-  for (const extra of [{}, { opciones: [] }, { opciones: opc(1) }, { opciones: opc(11) }]) {
+  for (const extra of [{}, { opciones: [] }, { opciones: opc(1) }]) {
     assert.equal((await crear(extra)).status, 400, JSON.stringify(extra));
   }
   assert.equal((await crear({ opciones: opc(2) })).status, 201);
+  assert.equal((await crear({ opciones: opc(60) })).status, 201);
 });
 
 test('health informa la version de package.json', async () => {

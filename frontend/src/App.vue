@@ -43,6 +43,7 @@ const irAlContenido = () => {
           <router-link to="/cookies">Cookies</router-link>
           <a href="/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
           <a href="/condiciones-uso.html" target="_blank" rel="noopener">Condiciones de uso</a>
+          <a href="/reglamento.html" target="_blank" rel="noopener">Reglamento</a>
           <a href="/eliminacion-datos.html" target="_blank" rel="noopener">Eliminación de datos</a>
         </nav>
         <p class="site-footer-credit">

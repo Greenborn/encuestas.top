@@ -4,6 +4,8 @@ const { esDuenio, esIdAnonimo } = require('../auth/propiedad');
 const { guardarPortada, borrarPortada, ImagenInvalida } = require('../utils/portadas');
 
 const subidas = require('../utils/subidas');
+const crypto = require('crypto');
+const { registrarSinFallar } = require('../legal/registro');
 
 const invalida = (res, message) => res.status(400).json({ success: false, message, error: 'INVALID_IMAGE' });
 const errorInterno = (res, contexto, error) => {
@@ -85,6 +87,9 @@ class PortadaController {
         return res.status(404).json({ success: false, message: 'Encuesta no encontrada', error: 'POLL_NOT_FOUND' });
       }
       await borrarPortada(anterior);
+      await registrarSinFallar('portada_publicada', {
+        req, id_encuesta, portada: nombre, sha256_original: crypto.createHash('sha256').update(imagen).digest('hex')
+      });
       res.json({ success: true, data: { recibido, portada: nombre } });
     } catch (error) {
       if (error instanceof ImagenInvalida) return invalida(res, error.message);
@@ -120,6 +125,7 @@ class PortadaController {
     try {
       await db('encuesta').where({ id_encuesta: req.encuesta.id_encuesta }).update({ portada: null, portada_recorte: null });
       await borrarPortada(req.encuesta.portada);
+      await registrarSinFallar('portada_quitada', { req, id_encuesta: req.encuesta.id_encuesta, portada: req.encuesta.portada });
       res.json({ success: true, data: { portada: null } });
     } catch (error) {
       errorInterno(res, 'Error al eliminar la portada:', error);

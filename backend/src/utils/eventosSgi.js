@@ -120,6 +120,8 @@ module.exports = {
     ? Promise.resolve(false)
     : enviar('inicio_sesion', 'Un usuario inició sesión'),
   votoRegistrado,
+  // Sin datos de quien denuncia: solo avisa que hay algo para revisar
+  denunciaRecibida: (numero, categoria) => enviar('denuncia_recibida', `Denuncia #${numero} pendiente (${categoria})`, { numero, categoria }),
   consultaRegistrada,
   leerEncuesta,
   encuestaCreada: (id_encuesta) => leerYAvisar('encuesta_creada', 'Nueva encuesta', id_encuesta),
