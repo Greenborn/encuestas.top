@@ -81,7 +81,8 @@ const listar = seguro(async (req, res) => {
     puede_configurar: esDuenio(req, encuesta.id_usuario),
     version_reglamento: VERSION_REGLAMENTO,
     max_caracteres: MAX_COMENTARIO,
-    max_niveles: maxNiveles()
+    max_niveles: maxNiveles(),
+    falta_nombre: !!req.user && !texto(req.user.name)
   };
   if (encuesta.comentarios === 'no') return res.json({ success: true, data: { ...base, comentarios: [], total: 0, hay_mas: false } });
 
@@ -136,7 +137,7 @@ const crear = seguro(async (req, res) => {
   }
   // Todo comentario lleva autoría: sin nombre de la cuenta no se publica
   const nombre = texto(req.user.name).slice(0, 255);
-  if (!nombre) return error(res, 403, 'AUTHOR_NAME_REQUIRED', 'No recibimos el nombre de tu cuenta de Google. Cerrá sesión e ingresá de nuevo.');
+  if (!nombre) return error(res, 403, 'AUTHOR_NAME_REQUIRED', 'Para publicar necesitamos que compartas el nombre de tu cuenta de Google');
   const yo = String(req.user.id);
   const estado = await estadoAutor(req);
   if (estado.suspendido) return error(res, 403, 'COMMENTS_SUSPENDED', 'Tu cuenta no puede comentar por incumplir el reglamento');

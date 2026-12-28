@@ -9,6 +9,12 @@ export default [
     meta: { session: true }
   },
   {
+    path: '/login-redirect-datos',
+    name: 'LoginRedirectDatos',
+    component: SsoCallback,
+    meta: { session: true }
+  },
+  {
     path: '/mi-perfil',
     name: 'MiPerfil',
     component: () => import('./components/MiPerfil.vue'),

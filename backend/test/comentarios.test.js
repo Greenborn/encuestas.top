@@ -67,6 +67,10 @@ test('comentar exige cuenta, reglamento, nombre y que la encuesta lo permita', a
   // Ya aceptado: no se vuelve a pedir
   assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { usuario: 'ana', cuerpo: { texto: 'Otra vez' } })).status, 201);
 
+  // El front usa esta marca para pedir los datos antes de mostrar el formulario
+  const ve = async (usuario) => (await pedir('GET', `/api/encuestas/${id}/comentarios`, { usuario })).json.data.falta_nombre;
+  assert.deepEqual([await ve('sinnombre1'), await ve('ana'), await ve()], [true, false, false]);
+
   const publico = (await pedir('GET', `/api/encuestas/${id}/comentarios`)).json.data;
   assert.equal(publico.total, 2);
   assert.equal(publico.comentarios[0].autor, 'Persona ana');

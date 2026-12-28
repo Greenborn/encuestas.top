@@ -13,7 +13,7 @@ const POR_CODIGO = {
   COMMENT_UNAVAILABLE: 'Ese comentario ya no admite respuestas.',
   MAX_DEPTH: 'El hilo llegó al máximo de respuestas anidadas.',
   RULES_NOT_ACCEPTED: 'Para publicar tenés que aceptar el reglamento.',
-  AUTHOR_NAME_REQUIRED: 'No recibimos el nombre de tu cuenta de Google. Cerrá sesión e ingresá de nuevo.',
+  AUTHOR_NAME_REQUIRED: 'Para publicar necesitamos que compartas el nombre de tu cuenta de Google. Recargá la página para hacerlo.',
   POLL_REMOVED: 'Esta encuesta fue retirada por moderación.',
   CONTRIBUTIONS_DISABLED: 'Esta encuesta no admite opciones nuevas.',
   CONTRIBUTIONS_SUSPENDED: 'Tu cuenta no puede publicar por incumplir el reglamento.',

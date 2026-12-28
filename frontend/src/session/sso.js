@@ -8,6 +8,8 @@ const SSO_BASE_URL = import.meta.env.VITE_URL_SSO_SERVICE || 'https://auth.green
 export const ssoConfig = {
   ssoBaseUrl: SSO_BASE_URL,
   ssoRedirect: '/#/login-redirect', // router con hash history
+  // Segunda app del SSO (privacy 'all_info'): se usa solo cuando la persona acepta compartir sus datos
+  ssoRedirectDatos: '/#/login-redirect-datos',
   storagePrefix: 'app_encuestas_',
   keyMap: {
     token: 'app_encuestas_bearer_token',
@@ -61,9 +63,9 @@ limpiarDatosPersonales()
 // URL de login con Google. Se construye aquí (y no con ssoClient.login())
 // porque el login del paquete guarda la URL absoluta como redirección y
 // la app necesita rutas relativas del router con hash.
-export function getSSOLoginUrl() {
+export function getSSOLoginUrl({ conDatos = false } = {}) {
   const params = new URLSearchParams({
-    url_redireccion_app: window.location.origin + ssoConfig.ssoRedirect,
+    url_redireccion_app: window.location.origin + (conDatos ? ssoConfig.ssoRedirectDatos : ssoConfig.ssoRedirect),
     unique_id: ssoClient.getUniqueId(),
   })
   return `${SSO_BASE_URL}/auth/google?${params.toString()}`

@@ -5,6 +5,7 @@ import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import comentariosService from '@/services/comentariosService'
 import DenunciaModal from '@/components/DenunciaModal.vue'
 import ComentarioItem from '@/components/ComentarioItem.vue'
+import PedirDatos from '@/components/PedirDatos.vue'
 import { isAuthenticated, getSSOLoginUrl } from '@/session/sso'
 import { mensajeError } from '@/utils/errores'
 
@@ -206,6 +207,7 @@ onBeforeUnmount(() => { seq++; observador?.disconnect(); window.removeEventListe
         Tu cuenta no puede comentar: {{ datos.motivo_suspension }}.
         <a href="/reglamento.html#descargo" target="_blank" rel="noopener">Cómo presentar un descargo</a>.
       </p>
+      <PedirDatos v-else-if="datos.falta_nombre" />
       <form v-else class="mb-4" @submit.prevent="publicar">
         <label class="form-label" for="com-texto">Tu comentario</label>
         <textarea id="com-texto" v-model="texto" class="form-control" rows="3" :maxlength="datos.max_caracteres" required></textarea>

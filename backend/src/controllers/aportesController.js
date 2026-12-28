@@ -52,7 +52,7 @@ async function resumen(req, encuesta, esPropietario) {
     return { aporte: null };
   }
   const { acepto_reglamento, suspendido } = await estadoAutor(req);
-  return { aporte: { acepto_reglamento, suspendido, version_reglamento: VERSION_REGLAMENTO } };
+  return { aporte: { acepto_reglamento, suspendido, falta_nombre: !normalizar(req.user?.name) && !!req.user, version_reglamento: VERSION_REGLAMENTO } };
 }
 
 // POST /api/encuestas/:id/aportes { texto_opcion, acepta_reglamento } (cuenta de Google, no el creador)
@@ -70,7 +70,7 @@ const crear = seguro(async (req, res) => {
   if (!textoValido(texto)) return error(res, ...textoInvalido);
   // Mismas condiciones de autoría que para comentar
   const nombre = normalizar(req.user.name);
-  if (!nombre) return error(res, 403, 'AUTHOR_NAME_REQUIRED', 'No recibimos el nombre de tu cuenta de Google. Cerrá sesión e ingresá de nuevo.');
+  if (!nombre) return error(res, 403, 'AUTHOR_NAME_REQUIRED', 'Para publicar necesitamos que compartas el nombre de tu cuenta de Google');
   const estado = await estadoAutor(req);
   if (estado.suspendido) return error(res, 403, 'CONTRIBUTIONS_SUSPENDED', 'Tu cuenta no puede publicar por incumplir el reglamento');
   if (!estado.acepto_reglamento && req.body.acepta_reglamento !== VERSION_REGLAMENTO) {
