@@ -1,6 +1,6 @@
 {
   "name": "encuestas-top-frontend",
-  "version": "1.2.26",
+  "version": "1.2.27",
   "description": "Frontend para miniaplicación de encuestas públicas",
   "type": "module",
   "scripts": {
