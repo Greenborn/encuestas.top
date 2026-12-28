@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { Link as LinkIcon, Check, Download } from 'lucide-vue-next'
-import html2canvas from 'html2canvas'
 import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import WhatsappIcon from '@/assets/icons/whatsapp.svg'
 import TwitterIcon from '@/assets/icons/x.png'
@@ -9,14 +8,15 @@ import FacebookIcon from '@/assets/icons/facebook.webp'
 import RedditIcon from '@/assets/icons/reddit.svg'
 import { copyToClipboard, enlaceEncuesta } from '@/utils/helpers'
 import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
+import GraficoResultados from '@/components/GraficoResultados.vue'
 
-// Cuerpo de modal: parametros = { encuesta, grafico? (componente opcional con el gráfico) }
+// Cuerpo de modal: parametros = { encuesta, grafico? (props de GraficoResultados) }
 const pp = defineProps({
   parametros: { type: Object, required: true }
 })
 const { ocultar_modal } = useModal()
 const encuesta = computed(() => pp.parametros.encuesta)
-const GraficoComp = computed(() => pp.parametros.grafico || null)
+const grafico = computed(() => pp.parametros.grafico || null)
 const props = { get encuesta() { return pp.parametros.encuesta } }
 const cerrar = () => ocultar_modal(pp.parametros._modal_cod)
 
@@ -70,13 +70,7 @@ const handleDescargarImagen = async () => {
   aviso.value = null
   descargandoImagen.value = true
   try {
-    const graficoEl = graficoRef.value
-    if (!graficoEl || !graficoEl.firstElementChild) throw new Error('No hay gráfico para capturar')
-    const canvas = await html2canvas(graficoEl, { backgroundColor: '#ffffff', scale: 2 })
-    const link = document.createElement('a')
-    link.download = `encuesta-${props.encuesta.id_encuesta}-resultados.png`
-    link.href = canvas.toDataURL('image/png')
-    link.click()
+    await graficoRef.value.descargarGrafico()
   } catch (error) {
     console.error('Error al generar la imagen:', error)
     aviso.value = 'No pudimos generar la imagen. Intentá de nuevo.'
@@ -133,11 +127,11 @@ onBeforeUnmount(() => clearTimeout(timer))
       </div>
     </section>
 
-    <div v-if="GraficoComp" ref="graficoRef" class="cm-captura">
-      <component :is="GraficoComp" />
+    <div v-if="grafico" class="cm-captura">
+      <GraficoResultados ref="graficoRef" v-bind="grafico" :exportable="false" />
     </div>
 
-    <section v-if="GraficoComp" class="cm-seccion">
+    <section v-if="graficoRef && !graficoRef.sinVotos" class="cm-seccion">
       <h3 class="cm-seccion-titulo">Descargar como imagen</h3>
       <button type="button" class="btn btn-primary w-100" :disabled="descargandoImagen" @click="handleDescargarImagen">
         <span v-if="descargandoImagen" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>

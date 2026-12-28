@@ -20,7 +20,7 @@ const props = defineProps({
 
 const chartCanvas = ref(null)
 let chartInstance = null
-const vista = ref('barras') // 'barras' | 'torta'
+const vista = defineModel('vista', { type: String, default: 'barras' }) // 'barras' | 'torta'
 
 const resultadosObj = computed(() => parseResultados(props.resultados))
 
@@ -157,67 +157,61 @@ const dibujarFondo = (ctx, img, W, H) => {
   ctx.drawImage(img, centrar(W, w, r ? r.x + r.ancho / 2 : 0.5), centrar(H, h, r ? r.y + r.alto / 2 : 0.5), w, h)
 }
 
-// Texto y formas llevan reborde blanco cuando hay imagen de fondo
-const escribir = (ctx, texto, x, y, conReborde) => {
-  if (conReborde) {
-    ctx.save()
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 7
-    ctx.lineJoin = 'round'
-    ctx.strokeText(texto, x, y)
-    ctx.restore()
-  }
-  ctx.fillText(texto, x, y)
-}
+// Márgenes de la imagen: MARGEN es el fondo visible y RELLENO el aire dentro de cada zona blanca
+const MARGEN = 24
+const RELLENO = 24
 
-const punto = (ctx, x, y, color, conReborde) => {
-  if (conReborde) {
-    ctx.fillStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.arc(x, y, 12, 0, Math.PI * 2)
-    ctx.fill()
-  }
+const punto = (ctx, x, y, color) => {
   ctx.fillStyle = color
   ctx.beginPath()
   ctx.arc(x, y, 8, 0, Math.PI * 2)
   ctx.fill()
 }
 
+// Zona blanca rectangular detrás de un contenido que ocupa de y a y + alto
+const zona = (ctx, y, alto) => {
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(MARGEN, y - RELLENO, ctx.canvas.width - MARGEN * 2, alto + RELLENO * 2)
+}
+
 // Lienzo común: fondo, título y total. altoCuerpo es lo que ocupa el gráfico debajo
 const crearLienzo = (fondo, altoCuerpo) => {
   const { ink, ink2, font } = estilosImagen()
-  const W = 900, pad = 40, lineaTitulo = 42
+  const W = 900, pad = MARGEN + RELLENO, lineaTitulo = 42
   const c = document.createElement('canvas')
   const ctx = c.getContext('2d')
   const fontTitulo = `800 32px ${font}`
   ctx.font = fontTitulo
   const titulo = partirTexto(ctx, props.titulo, W - pad * 2)
   const altoTitulo = titulo.length ? titulo.length * lineaTitulo + 12 : 0
-  const inicio = pad + altoTitulo + 40
+  const altoEncabezado = altoTitulo + 28
+  const inicio = pad + altoEncabezado + RELLENO * 2 + MARGEN
   c.width = W
   c.height = inicio + altoCuerpo + pad
 
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, W, c.height)
   if (fondo) dibujarFondo(ctx, fondo, W, c.height)
+  if (fondo) zona(ctx, pad, altoEncabezado)
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
   ctx.fillStyle = ink
   ctx.font = fontTitulo
-  titulo.forEach((linea, n) => escribir(ctx, linea, pad, pad + 30 + n * lineaTitulo, !!fondo))
-  ctx.fillStyle = fondo ? ink : ink2
+  titulo.forEach((linea, n) => ctx.fillText(linea, pad, pad + 30 + n * lineaTitulo))
+  ctx.fillStyle = ink2
   ctx.font = `600 20px ${font}`
-  escribir(ctx, `Total: ${formatVotos(totalVotos.value)}`, pad, pad + altoTitulo + 20, !!fondo)
+  ctx.fillText(`Total: ${formatVotos(totalVotos.value)}`, pad, pad + altoTitulo + 20)
   return { c, ctx, W, pad, inicio }
 }
 
 const dibujarBarras = (fondo) => {
   const { ink, ink2, track, font } = estilosImagen()
-  const rowH = 72, conReborde = !!fondo
-  const { c, ctx, W, pad, inicio } = crearLienzo(fondo, filas.value.length * rowH)
+  const rowH = 72
+  const { c, ctx, W, pad, inicio } = crearLienzo(fondo, filas.value.length * rowH - 22)
+  if (fondo) zona(ctx, inicio, filas.value.length * rowH - 22)
   filas.value.forEach((f, i) => {
     const y = inicio + i * rowH
-    punto(ctx, pad + 8, y + 14, f.color, conReborde)
+    punto(ctx, pad + 8, y + 14, f.color)
     ctx.fillStyle = ink
     ctx.font = `600 22px ${font}`
     ctx.textAlign = 'left'
@@ -225,16 +219,12 @@ const dibujarBarras = (fondo) => {
     const maxW = W - pad * 2 - 260
     while (texto.length > 1 && ctx.measureText(texto).width > maxW) texto = texto.slice(0, -1)
     if (texto !== f.label) texto = texto.trimEnd() + '…'
-    escribir(ctx, texto, pad + 28, y + 22, conReborde)
-    ctx.fillStyle = conReborde ? ink : ink2
-    ctx.font = `${conReborde ? 700 : 500} 20px ${font}`
+    ctx.fillText(texto, pad + 28, y + 22)
+    ctx.fillStyle = ink2
+    ctx.font = `500 20px ${font}`
     ctx.textAlign = 'right'
-    escribir(ctx, `${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22, conReborde)
+    ctx.fillText(`${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22)
     const bw = W - pad * 2
-    if (conReborde) {
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(pad - 4, y + 32, bw + 8, 22)
-    }
     ctx.fillStyle = track
     ctx.fillRect(pad, y + 36, bw, 14)
     ctx.fillStyle = f.color
@@ -247,24 +237,24 @@ const dibujarBarras = (fondo) => {
 const dibujarTorta = (fondo) => {
   const { ink, ink2, font } = estilosImagen()
   const fontLabel = `600 22px ${font}`
-  const radio = 210, lineH = 28, conReborde = !!fondo
+  const radio = 210, lineH = 28
   const medida = document.createElement('canvas').getContext('2d')
   medida.font = fontLabel
   const items = filas.value.map(f => {
-    const lineas = partirTexto(medida, f.label, 900 - 40 * 2 - 28 - 240)
+    const lineas = partirTexto(medida, f.label, 900 - (MARGEN + RELLENO) * 2 - 28 - 240)
     return { ...f, lineas, alto: Math.max(1, lineas.length) * lineH + 16 }
   })
-  const altoLeyenda = items.reduce((s, i) => s + i.alto, 0)
-  const { c, ctx, W, pad, inicio } = crearLienzo(fondo, radio * 2 + 40 + altoLeyenda)
-  const inicioLeyenda = inicio + radio * 2 + 40
+  // El último ítem no necesita separación debajo
+  const altoLeyenda = items.reduce((s, i) => s + i.alto, 0) - 16
+  const separacion = RELLENO * 2 + MARGEN
+  const { c, ctx, W, pad, inicio } = crearLienzo(fondo, radio * 2 + separacion + altoLeyenda)
+  const inicioLeyenda = inicio + radio * 2 + separacion
+  if (fondo) {
+    zona(ctx, inicio, radio * 2)
+    zona(ctx, inicioLeyenda, altoLeyenda)
+  }
 
   const cx = W / 2, cy = inicio + radio
-  if (conReborde) {
-    ctx.fillStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.arc(cx, cy, radio + 8, 0, Math.PI * 2)
-    ctx.fill()
-  }
   const porciones = filasTorta.value
   let angulo = -Math.PI / 2
   ctx.strokeStyle = '#ffffff'
@@ -283,15 +273,15 @@ const dibujarTorta = (fondo) => {
 
   let y = inicioLeyenda
   items.forEach(f => {
-    punto(ctx, pad + 8, y + 14, f.color, conReborde)
+    punto(ctx, pad + 8, y + 14, f.color)
     ctx.fillStyle = ink
     ctx.font = fontLabel
     ctx.textAlign = 'left'
-    f.lineas.forEach((linea, n) => escribir(ctx, linea, pad + 28, y + 22 + n * lineH, conReborde))
-    ctx.fillStyle = conReborde ? ink : ink2
-    ctx.font = `${conReborde ? 700 : 500} 20px ${font}`
+    f.lineas.forEach((linea, n) => ctx.fillText(linea, pad + 28, y + 22 + n * lineH))
+    ctx.fillStyle = ink2
+    ctx.font = `500 20px ${font}`
     ctx.textAlign = 'right'
-    escribir(ctx, `${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22, conReborde)
+    ctx.fillText(`${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22)
     y += f.alto
   })
   return c
@@ -301,6 +291,9 @@ const descargarGrafico = async () => {
   const fondo = await cargarPortada()
   descargar(enTorta.value ? dibujarTorta(fondo) : dibujarBarras(fondo))
 }
+
+// El modal de compartir descarga con esta misma función, para que la imagen sea idéntica
+defineExpose({ descargarGrafico, sinVotos })
 </script>
 
 <template>

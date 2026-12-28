@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, h, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert, Trash2, Info, ImagePlus } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
@@ -90,6 +90,8 @@ const abrirBorrado = () => {
     confirmar_accion: borrarEncuesta
   })
 }
+// Vista elegida (barras o torta): el modal de compartir descarga la misma
+const vistaGrafico = ref('barras')
 const inputPortada = ref(null)
 const guardandoPortada = ref(false)
 const progresoPortada = ref(null)
@@ -198,7 +200,14 @@ const handleVotoExitoso = () => {
 const handleCompartir = () => {
   const enc = encuesta.value
   const grafico = (hayOpciones.value && !ocultos.value)
-    ? () => h(GraficoResultados, { resultados: enc.resultado_preliminar || {}, opciones: enc.opciones, exportable: false })
+    ? {
+        resultados: enc.resultado_preliminar || {},
+        opciones: enc.opciones,
+        titulo: enc.titulo,
+        portada: enc.portada,
+        recorte: enc.portada_recorte,
+        vista: vistaGrafico.value
+      }
     : null
   mostrar_modal(CompartirModal, 'Compartir encuesta', { encuesta: enc, grafico })
 }
@@ -433,7 +442,7 @@ const cancelarVotoPendiente = () => {
               Los resultados de esta encuesta son privados: solo los ven quienes votaron y quien la creó.<template v-if="esGoogle && !logueado"> Si ya votaste, ingresá con tu cuenta para verlos.</template>
             </p>
             <GraficoResultados v-else-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
-              :opciones="encuesta.opciones" :titulo="encuesta.titulo" :portada="encuesta.portada" :recorte="encuesta.portada_recorte" />
+              :opciones="encuesta.opciones" :titulo="encuesta.titulo" :portada="encuesta.portada" :recorte="encuesta.portada_recorte" v-model:vista="vistaGrafico" />
             <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
             <p class="detalle-denuncia">
