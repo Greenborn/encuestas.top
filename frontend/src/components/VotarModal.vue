@@ -106,7 +106,7 @@ onMounted(cargarOpciones)
 
 <template>
   <div>
-    <PortadaEncuesta :nombre="encuesta.portada" class="mb-3" />
+    <PortadaEncuesta :nombre="encuesta.portada" :recorte="encuesta.portada_recorte" class="mb-3" />
     <h3 class="vm-pregunta">{{ encuesta.titulo }}</h3>
     <p v-if="encuesta.descripcion" class="vm-descripcion">{{ encuesta.descripcion }}</p>
 

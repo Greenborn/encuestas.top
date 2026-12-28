@@ -104,6 +104,12 @@ export default {
     }
   },
 
+  /** Encuadre en proporciones (0 a 1) de la portada indicada */
+  async guardarRecorte(id, portada, recorte) {
+    const response = await apiClient.put(`/encuestas/${id}/portada/recorte`, { portada, ...recorte })
+    return response.data
+  },
+
   async eliminarPortada(id) {
     const response = await apiClient.delete(`/encuestas/${id}/portada`)
     return response.data

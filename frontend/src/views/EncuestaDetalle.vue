@@ -7,7 +7,8 @@ import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
 import { esModoInvitacion, isExpired, formatDateShort, textoCierre, esModoGoogle, TEXTO_ANON_RESULTADOS } from '@/utils/helpers'
 import { mensajeError } from '@/utils/errores'
 import { mailtoDenuncia } from '@/utils/contacto'
-import { TIPOS_PORTADA, errorArchivoPortada, reducirImagen } from '@/utils/portadas'
+import { TIPOS_PORTADA, errorArchivoPortada, reducirImagen, urlPortada } from '@/utils/portadas'
+import RecortePortadaModal from '@/components/RecortePortadaModal.vue'
 import BarraProgreso from '@/components/ui/BarraProgreso.vue'
 import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 import GraficoResultados from '@/components/GraficoResultados.vue'
@@ -115,12 +116,29 @@ const elegirPortada = async (evento) => {
   if (!archivo) return
   errorPortada.value = errorArchivoPortada(archivo)
   if (errorPortada.value) return
-  await cambiarPortada(async (id) => {
+  abrirRecorte(archivo, null, (recorte) => cambiarPortada(async (id) => {
     progresoPortada.value = 0
-    await encuestasService.subirPortada(id, await reducirImagen(archivo), (p) => { progresoPortada.value = p })
+    const { portada } = await encuestasService.subirPortada(id, await reducirImagen(archivo), (p) => { progresoPortada.value = p })
+    await encuestasService.guardarRecorte(id, portada, recorte)
+  }))
+}
+const abrirRecorte = (src, recorte, onConfirmar) => {
+  mostrar_modal(RecortePortadaModal, 'Encuadrar portada', { src, recorte, onConfirmar }, { size: 'lg' })
+}
+const ajustarEncuadre = () => {
+  const { portada, portada_recorte } = encuesta.value
+  abrirRecorte(urlPortada(portada, 'full'), portada_recorte,
+    (recorte) => cambiarPortada((id) => encuestasService.guardarRecorte(id, portada, recorte)))
+}
+const quitarPortada = () => {
+  mostrar_confirm({
+    title: 'Quitar portada',
+    text: 'La imagen se borra de la encuesta. Para volver a mostrarla vas a tener que subirla de nuevo.',
+    texto_plano: true,
+    severity_confirmar: 'danger',
+    confirmar_accion: () => cambiarPortada((id) => encuestasService.eliminarPortada(id))
   })
 }
-const quitarPortada = () => cambiarPortada((id) => encuestasService.eliminarPortada(id))
 
 const ocultos = computed(() => !!encuesta.value?.resultados_ocultos)
 const hayOpciones = computed(() => !!encuesta.value && Array.isArray(encuesta.value.opciones) && encuesta.value.opciones.length > 0)
@@ -329,7 +347,7 @@ const cancelarVotoPendiente = () => {
         <div v-if="errorPortada" class="alert alert-danger" role="alert">{{ errorPortada }}</div>
 
         <article class="detalle-card">
-          <PortadaEncuesta :nombre="encuesta.portada" class="detalle-portada" />
+          <PortadaEncuesta :nombre="encuesta.portada" :recorte="encuesta.portada_recorte" variante="full" class="detalle-portada" />
           <header class="detalle-head">
             <div class="detalle-badges">
               <StatusBadge :expired="cerrada" />
@@ -351,6 +369,9 @@ const cancelarVotoPendiente = () => {
               <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="guardandoPortada" @click="inputPortada.click()">
                 <ImagePlus :size="16" aria-hidden="true" />
                 {{ guardandoPortada ? 'Guardando…' : encuesta.portada ? 'Cambiar portada' : 'Agregar portada' }}
+              </button>
+              <button v-if="encuesta.portada" type="button" class="btn btn-outline-secondary btn-sm" :disabled="guardandoPortada" @click="ajustarEncuadre">
+                Ajustar encuadre
               </button>
               <button v-if="encuesta.portada" type="button" class="btn btn-outline-danger btn-sm" :disabled="guardandoPortada" @click="quitarPortada">
                 Quitar portada

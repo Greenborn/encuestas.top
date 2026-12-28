@@ -84,7 +84,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <div>
     <div class="cm-preview">
-      <PortadaEncuesta :nombre="encuesta.portada" class="mb-3" />
+      <PortadaEncuesta :nombre="encuesta.portada" :recorte="encuesta.portada_recorte" class="mb-3" />
       <h3 class="cm-titulo">{{ encuesta.titulo }}</h3>
       <p v-if="encuesta.descripcion" class="cm-descripcion">{{ encuesta.descripcion }}</p>
     </div>

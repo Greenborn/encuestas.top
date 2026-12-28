@@ -13,6 +13,34 @@ export const errorArchivoPortada = (archivo) => {
   return ''
 }
 
+/** Proporción (ancho / alto) con la que se muestra la portada en todas las vistas */
+export const RELACION_PORTADA = 3
+
+/** Recorte guardado ({x,y,ancho,alto} de 0 a 1), o null para centrar */
+export function leerRecorte(valor) {
+  try {
+    const r = typeof valor === 'string' ? JSON.parse(valor) : valor
+    return r && r.ancho > 0 && r.alto > 0 ? r : null
+  } catch {
+    return null
+  }
+}
+
+/** CSS que muestra solo la zona elegida, a cualquier ancho (el contenedor tiene la misma proporción) */
+export function estiloRecorte(recorte) {
+  const r = leerRecorte(recorte)
+  if (!r) return null
+  return {
+    position: 'absolute',
+    maxWidth: 'none',
+    objectFit: 'fill',
+    width: `${100 / r.ancho}%`,
+    height: `${100 / r.alto}%`,
+    left: `${(-r.x * 100) / r.ancho}%`,
+    top: `${(-r.y * 100) / r.alto}%`
+  }
+}
+
 /**
  * Achica la imagen a Full HD antes de subirla, para que viaje liviana.
  * El servidor vuelve a validar y redimensionar; si el navegador no puede, se envía el original.

@@ -77,7 +77,7 @@ class PortadaController {
       const anterior = await db.transaction(async (trx) => {
         const fila = await trx('encuesta').where({ id_encuesta }).forUpdate().first();
         if (!fila) return undefined;
-        await trx('encuesta').where({ id_encuesta }).update({ portada: nombre });
+        await trx('encuesta').where({ id_encuesta }).update({ portada: nombre, portada_recorte: null });
         return fila.portada;
       });
       if (anterior === undefined) { // la encuesta se borró mientras se procesaba
@@ -93,10 +93,32 @@ class PortadaController {
     }
   }
 
+  // PUT /api/encuestas/:id/portada/recorte  { portada, x, y, ancho, alto }
+  // Solo guarda el encuadre: la imagen no se modifica.
+  static async guardarRecorte(req, res) {
+    try {
+      const { portada, x, y, ancho, alto } = req.body || {};
+      const valido = [x, y, ancho, alto].every((n) => Number.isFinite(n) && n >= 0) &&
+        ancho >= 0.01 && alto >= 0.01 && x + ancho <= 1.0001 && y + alto <= 1.0001;
+      if (!valido) {
+        return res.status(400).json({ success: false, message: 'Encuadre inválido', error: 'INVALID_CROP' });
+      }
+      // El encuadre vale para una imagen concreta: si la cambiaron mientras tanto, no se aplica
+      if (!req.encuesta.portada || portada !== req.encuesta.portada) {
+        return res.status(409).json({ success: false, message: 'La portada cambió: volvé a encuadrarla', error: 'COVER_CHANGED' });
+      }
+      const recorte = JSON.stringify({ x: +x.toFixed(5), y: +y.toFixed(5), ancho: +ancho.toFixed(5), alto: +alto.toFixed(5) });
+      await db('encuesta').where({ id_encuesta: req.encuesta.id_encuesta }).update({ portada_recorte: recorte });
+      res.json({ success: true, data: { portada_recorte: recorte } });
+    } catch (error) {
+      errorInterno(res, 'Error al guardar el encuadre:', error);
+    }
+  }
+
   // DELETE /api/encuestas/:id/portada
   static async eliminar(req, res) {
     try {
-      await db('encuesta').where({ id_encuesta: req.encuesta.id_encuesta }).update({ portada: null });
+      await db('encuesta').where({ id_encuesta: req.encuesta.id_encuesta }).update({ portada: null, portada_recorte: null });
       await borrarPortada(req.encuesta.portada);
       res.json({ success: true, data: { portada: null } });
     } catch (error) {

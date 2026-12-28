@@ -3,6 +3,9 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Trash2, Loader2, LogIn } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
+import { useModal } from '@greenborn/vue-greenborn-modal-manager'
+import RecortePortadaModal from '@/components/RecortePortadaModal.vue'
+import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 import BarraProgreso from '@/components/ui/BarraProgreso.vue'
 import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
 import { mensajeError, codigoError } from '@/utils/errores'
@@ -50,11 +53,21 @@ const aviso = ref('')
 // Portada (solo con cuenta): se sube después de crear la encuesta
 const portada = ref(null)
 const vistaPortada = ref('')
+const recortePortada = ref(null)
+const { mostrar_modal } = useModal()
+const encuadrarPortada = () => {
+  mostrar_modal(RecortePortadaModal, 'Encuadrar portada', {
+    src: portada.value,
+    recorte: recortePortada.value,
+    onConfirmar: (recorte) => { recortePortada.value = recorte }
+  }, { size: 'lg' })
+}
 const progresoPortada = ref(null)
 const quitarPortada = () => {
   if (vistaPortada.value) URL.revokeObjectURL(vistaPortada.value)
   vistaPortada.value = ''
   portada.value = null
+  recortePortada.value = null
   delete errors.value.portada
   const input = document.getElementById('portada')
   if (input) input.value = ''
@@ -70,6 +83,7 @@ const elegirPortada = (evento) => {
   }
   portada.value = archivo
   vistaPortada.value = URL.createObjectURL(archivo)
+  encuadrarPortada()
 }
 onBeforeUnmount(quitarPortada)
 
@@ -251,7 +265,9 @@ const handleSubmit = async () => {
     if (portada.value && logueado.value) {
       try {
         progresoPortada.value = 0
-        await encuestasService.subirPortada(id, await reducirImagen(portada.value), (p) => { progresoPortada.value = p })
+        const recorte = recortePortada.value
+        const subida = await encuestasService.subirPortada(id, await reducirImagen(portada.value), (p) => { progresoPortada.value = p })
+        if (recorte) await encuestasService.guardarRecorte(id, subida.portada, recorte)
       } catch (err) {
         console.error('Error subiendo la portada:', err)
         errorPortada = `La encuesta se creó, pero no pudimos subir la portada. ${mensajeError(err, 'Probá agregarla de nuevo.')}`
@@ -388,8 +404,11 @@ const handleCancelar = () => {
           <div id="portada-ayuda" class="form-text">Se muestra en la encuesta y al compartirla en redes. Queda mejor apaisada. Es pública para quien tenga su enlace, aunque la encuesta sea privada. Al subirla declarás que tenés permiso para usarla: <router-link :to="{ path: '/privacidad-encuestas', hash: '#p-imagenes' }" target="_blank">reglas sobre imágenes</router-link>.</div>
           <div v-if="errors.portada" class="invalid-feedback d-block">{{ errors.portada }}</div>
           <div v-if="vistaPortada" class="mt-2">
-            <img :src="vistaPortada" alt="Vista previa de la portada" class="portada-previa">
-            <button type="button" class="btn btn-outline-secondary btn-sm d-block mt-2" @click="quitarPortada">Quitar imagen</button>
+            <PortadaEncuesta :src="vistaPortada" :recorte="recortePortada" />
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" @click="encuadrarPortada">Ajustar encuadre</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" @click="quitarPortada">Quitar imagen</button>
+            </div>
           </div>
         </div>
 
@@ -507,7 +526,6 @@ const handleCancelar = () => {
 .crear-head p { color: var(--c-ink-2); margin: 0; }
 .crear-form { padding: 1.5rem; }
 .fecha { max-width: 220px; }
-.portada-previa { max-width: 100%; max-height: 240px; border-radius: var(--radius-sm); }
 .modo { border: 0; padding: 0; min-width: 0; display: grid; gap: 0.5rem; }
 .modo legend { float: none; font-size: 1rem; width: auto; margin-bottom: 0.25rem; }
 .modo-opcion { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 44px; padding: 0.75rem; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); cursor: pointer; }

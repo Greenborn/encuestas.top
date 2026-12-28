@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",
+    "@greenborn/vue-greenborn-image-editor": "^0.2.0",
     "@greenborn/vue-greenborn-modal-manager": "^1.8.1",
     "@greenborn/vue-greenborn-pwa": "^0.2.1",
     "@greenborn/vue-greenborn-reporte-contextual": "^0.4.0",

@@ -69,6 +69,12 @@ router.put('/:id/portada/subidas/:subida',
   PortadaController.recibirFragmento
 );
 
+router.put('/:id/portada/recorte',
+  authSesion,
+  PortadaController.autorizar,
+  PortadaController.guardarRecorte
+);
+
 router.delete('/:id/portada',
   authSesion,
   PortadaController.autorizar,

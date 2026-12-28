@@ -52,7 +52,7 @@ const puedeVotar = computed(() => {
 
 <template>
   <article class="encuesta-card card">
-    <PortadaEncuesta :nombre="encuesta.portada" class="mb-3" />
+    <PortadaEncuesta :nombre="encuesta.portada" :recorte="encuesta.portada_recorte" class="mb-3" />
 
     <div class="encuesta-card-top">
       <span class="encuesta-card-badges">
