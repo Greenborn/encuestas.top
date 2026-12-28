@@ -8,7 +8,7 @@ Datos: web `https://encuesta.top`, API `https://api.encuesta.top/api`, compartir
 
 - `deploy.sh` no lee el `.env` del servidor: lo conserva, porque está ignorado por git y `git checkout -f` / `reset --hard` no toca archivos ignorados. Hace `npm install --omit=dev` en backend y social_links (alcanza para instalar `cookie-parser`, ya declarado en `backend/package.json` y `package-lock.json`), build del frontend y `pm2 restart <proceso> --update-env`.
 - `deploy.sh` corre las migraciones antes de reiniciar. Además exige que no haya cambios sin commit en archivos versionados, hace commit del bump de versión y push, antes de conectarse. Todo el trabajo actual está sin commit: commitearlo es decisión tuya.
-- `backup-db.sh` hace `mysqldump` por SSH, descarga el `.sql.gz` a `/media/debian/bk_01/encuestas_top_db/` y verifica la línea "Dump completed". Exige la unidad `/media/debian/bk_01` montada.
+- `backup-db.sh` hace `mysqldump` por SSH, descarga el `.sql.gz` a `/media/debian/bk_01/encuestas_top_db/` y verifica la línea "Dump completed". Exige la unidad `/media/debian/bk_01` montada. Después copia las imágenes de portada a `/media/debian/bk_01/encuestas_top_db/portadas/` (incremental: solo las que faltan; las borradas en el servidor se conservan). Si fallan las imágenes, el dump queda guardado y el script termina con error. Para restaurarlas, copiá esos `.jpg` a `backend/public/portadas/` (o a `PORTADAS_DIR`), con el usuario de la app como dueño.
 - Al reiniciar, el backend ejecuta `validarConfiguracion()` y termina si `ANON_SECRET` falta o tiene menos de 32 caracteres. `dotenv` lee el `.env` del directorio desde donde corre el proceso (`backend/`).
 
 ## Orden de pasos

@@ -50,7 +50,7 @@ const routes = [
     path: '/privacidad-encuestas',
     name: 'PrivacidadEncuestas',
     component: () => import('@/views/PrivacidadEncuestas.vue'),
-    meta: { title: 'Privacidad en encuestas sin cuenta' }
+    meta: { title: 'Privacidad e imágenes' }
   },
   {
     path: '/cookies',
@@ -84,7 +84,9 @@ const routes = [
 
 const router = createRouter({
   history: createWebHashHistory(),
-  routes
+  routes,
+  // Enlaces a una sección (p. ej. las reglas de imágenes); sin ancla no cambia nada
+  scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 80 } : undefined)
 })
 
 // Guard global para rutas protegidas

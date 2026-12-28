@@ -355,6 +355,11 @@ const cancelarVotoPendiente = () => {
               <button v-if="encuesta.portada" type="button" class="btn btn-outline-danger btn-sm" :disabled="guardandoPortada" @click="quitarPortada">
                 Quitar portada
               </button>
+              <p class="form-text w-100 m-0">
+                La imagen es pública para quien tenga su enlace, aunque la encuesta sea privada. Al subirla declarás que
+                tenés permiso para usarla:
+                <router-link :to="{ path: '/privacidad-encuestas', hash: '#p-imagenes' }">reglas sobre imágenes</router-link>.
+              </p>
               <BarraProgreso v-if="progresoPortada !== null" :valor="progresoPortada" class="w-100" />
             </div>
 
@@ -415,6 +420,10 @@ const cancelarVotoPendiente = () => {
               <template v-if="!esGoogle">
                 <span> · </span>
                 <router-link to="/privacidad-encuestas">{{ porInvitacion ? 'Privacidad en encuestas por invitación' : 'Privacidad en encuestas sin cuenta' }}</router-link>
+              </template>
+              <template v-if="encuesta.portada">
+                <span> · </span>
+                <router-link :to="{ path: '/privacidad-encuestas', hash: '#p-imagenes' }">Sobre las imágenes</router-link>
               </template>
             </p>
           </div>

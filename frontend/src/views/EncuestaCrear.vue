@@ -385,7 +385,7 @@ const handleCancelar = () => {
             aria-describedby="portada-ayuda"
             @change="elegirPortada"
           >
-          <div id="portada-ayuda" class="form-text">Se muestra en la encuesta y al compartirla en redes. Queda mejor apaisada.</div>
+          <div id="portada-ayuda" class="form-text">Se muestra en la encuesta y al compartirla en redes. Queda mejor apaisada. Es pública para quien tenga su enlace, aunque la encuesta sea privada. Al subirla declarás que tenés permiso para usarla: <router-link :to="{ path: '/privacidad-encuestas', hash: '#p-imagenes' }" target="_blank">reglas sobre imágenes</router-link>.</div>
           <div v-if="errors.portada" class="invalid-feedback d-block">{{ errors.portada }}</div>
           <div v-if="vistaPortada" class="mt-2">
             <img :src="vistaPortada" alt="Vista previa de la portada" class="portada-previa">

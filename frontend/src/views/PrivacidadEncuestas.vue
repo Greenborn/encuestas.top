@@ -5,10 +5,12 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
 <template>
   <div class="priv">
     <div class="container priv-wrap">
-      <h1>Privacidad en encuestas sin cuenta y por invitación</h1>
+      <h1>Privacidad en encuestas sin cuenta, por invitación e imágenes</h1>
       <p class="priv-lead">
-        Esta página explica qué guardamos cuando creás o votás una encuesta sin cuenta de Google o por invitación. No
-        reemplaza a la política de privacidad del sitio, que sigue vigente para las encuestas con Google.
+        Esta página explica qué guardamos cuando creás o votás una encuesta sin cuenta de Google o por invitación, y
+        las reglas sobre las <router-link :to="{ hash: '#p-imagenes' }">imágenes de portada</router-link> de las
+        encuestas creadas con Google. No reemplaza a la política de privacidad del sitio, que sigue vigente para las
+        encuestas con Google.
       </p>
 
       <section aria-labelledby="p-moderacion">
@@ -17,6 +19,65 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
           El equipo de Greenborn puede revisar las encuestas para moderar el uso indebido. Esto vale para todas, incluidas
           las privadas, las de invitación y las creadas con Google: podemos ver el título, la descripción, las opciones y
           la cantidad de votos, también después de que se modifiquen o eliminen, y retirar las que correspondan.
+        </p>
+      </section>
+
+      <section aria-labelledby="p-imagenes">
+        <h2 id="p-imagenes">Imágenes de portada</h2>
+        <p>
+          Quien crea una encuesta con su cuenta de Google puede agregarle una imagen de portada. Usamos esa imagen solo
+          con propósitos ilustrativos de la encuesta: se muestra en sus tarjetas y vistas, y como vista previa al
+          compartir su enlace en redes sociales.
+        </p>
+
+        <h3>Si subís una imagen</h3>
+        <p>Al subirla declarás que:</p>
+        <ul>
+          <li>Sos su autor o tenés los derechos o el permiso necesarios para publicarla.</li>
+          <li>Tenés el permiso de las personas que aparecen en ella (en el caso de menores, de quienes sean responsables).</li>
+          <li>Autorizás que la copiemos, redimensionemos y mostremos para los usos descritos arriba.</li>
+        </ul>
+        <p>
+          Sos responsable del contenido de la imagen y de las consecuencias de publicarla. Las imágenes las eligen y
+          suben los usuarios: Encuesta.top y Greenborn no son sus autores, no las revisan antes de publicarlas y, hasta
+          donde la ley lo permita, no asumen responsabilidad por ellas.
+        </p>
+
+        <h3>Qué no se puede subir</h3>
+        <ul>
+          <li>Contenido ilegal, o sobre el que no tengas derechos (por ejemplo, fotos, ilustraciones o marcas ajenas sin permiso).</li>
+          <li>Contenido sexual o de desnudez, y cualquier contenido que sexualice a menores.</li>
+          <li>Violencia explícita, amenazas, acoso, discriminación o incitación al odio.</li>
+          <li>Fotos de personas sin su permiso, documentos o datos personales.</li>
+          <li>Publicidad engañosa, suplantación de identidad o enlaces y códigos que lleven a fraudes.</li>
+        </ul>
+        <p>Podemos quitar una imagen, o la encuesta completa, si incumple estas reglas o recibimos un reclamo.</p>
+
+        <h3>Quién puede verla</h3>
+        <p>
+          La imagen es pública para cualquiera que tenga su enlace, <strong>también si la encuesta es privada o por
+          invitación</strong>. No subas imágenes que no quieras que circulen. Las redes sociales y aplicaciones de
+          mensajería pueden guardar su propia copia al compartir la encuesta.
+        </p>
+
+        <h3>Conservación y borrado</h3>
+        <p>
+          Guardamos versiones redimensionadas (como máximo de 1920 × 1080 píxeles) y miniaturas, sin los metadatos del
+          archivo, como los datos de la cámara o la ubicación. Esto no oculta lo que se ve en la imagen. El archivo
+          original no se conserva una vez procesado.
+        </p>
+        <p>
+          Podés cambiarla o quitarla desde la encuesta con la cuenta que la creó. Al cambiarla, quitarla o eliminar la
+          encuesta desde el sitio, borramos sus archivos del servidor. Pueden seguir existiendo en copias de seguridad,
+          en la memoria caché de navegadores (hasta 30 días) y en las copias que hayan guardado redes sociales u otras
+          personas, que no controlamos.
+        </p>
+
+        <h3>Denunciar o pedir la baja de una imagen</h3>
+        <p>
+          Usá el enlace «Denunciar esta encuesta» o escribí a
+          <a :href="`mailto:${CORREO_DENUNCIAS}`">{{ CORREO_DENUNCIAS }}</a> indicando el número de la encuesta y el
+          motivo, por ejemplo si aparecés en la imagen o tenés derechos sobre ella.
         </p>
       </section>
 
@@ -123,6 +184,7 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
 .priv { padding: 2.5rem 0 3rem; }
 .priv-wrap { max-width: 46rem; }
 .priv h2 { font-size: 1.25rem; margin-top: 1.75rem; }
+.priv h3 { font-size: 1.05rem; margin-top: 1.25rem; }
 .priv-lead { color: var(--c-ink-2); }
 .priv code { overflow-wrap: anywhere; }
 .priv a:not(.btn) { display: inline-block; min-height: 44px; line-height: 44px; overflow-wrap: anywhere; }
