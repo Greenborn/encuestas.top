@@ -234,6 +234,39 @@ a:hover { color: var(--c-primary-hover); text-decoration: underline; }
 .result-bar-fill.is-empty { border-width: 0; }
 .result-bar.is-highlight .result-bar-value { color: var(--c-ink); font-weight: 600; }
 
+/* ===== Modales (@greenborn/vue-greenborn-modal-manager) ===== */
+body:has(.gmm-layer) { overflow: hidden; }
+.gmm-overlay .gmm-dialog { max-height: 92vh; max-height: 92dvh; }
+.gmm-dialog .gmm-content-wrapper { overflow-y: auto; overscroll-behavior: contain; }
+
+.gmm-header .gmm-header-close,
+.gmm-header .gmm-header-minimize {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.gmm-dialog .gmm-header { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+
+.gmm-footer-bar { flex-wrap: wrap; }
+.gmm-footer-bar .gmm-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.375rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+}
+.gmm-footer-bar .gmm-btn-primary,
+.gmm-footer-bar .gmm-btn-success { background: var(--c-primary); border-color: var(--c-primary); color: #fff; }
+.gmm-footer-bar .gmm-btn-primary:hover:not(:disabled),
+.gmm-footer-bar .gmm-btn-success:hover:not(:disabled) { background: var(--c-primary-hover); border-color: var(--c-primary-hover); }
+.gmm-footer-bar .gmm-btn-secondary { background: transparent; border-color: var(--c-border); color: var(--c-ink-2); }
+.gmm-footer-bar .gmm-btn-secondary:hover:not(:disabled) { background: var(--c-accent-soft); color: var(--c-ink); }
+.gmm-footer-bar .gmm-btn-danger { background: var(--c-danger); border-color: var(--c-danger); color: #fff; }
+.gmm-footer-bar .gmm-btn-danger:hover:not(:disabled) { background: #8F1B29; border-color: #8F1B29; }
+
 /* ===== Utilidades ===== */
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;

@@ -104,8 +104,8 @@ const elementos = [
         <h2 id="c-terceros">Otros sitios</h2>
         <p>
           Las tipografías se sirven desde este sitio. Si ingresás con Google, pasás por el servicio de ingreso de
-          Greenborn (auth.greenborn.com.ar) y por Google. Si usás los botones para compartir, se abre WhatsApp, X o
-          Facebook. Esos sitios pueden guardar sus propias cookies, según sus propias políticas.
+          Greenborn (auth.greenborn.com.ar) y por Google. Si usás los botones para compartir, se abre WhatsApp, X,
+          Facebook o Reddit. Esos sitios pueden guardar sus propias cookies, según sus propias políticas.
         </p>
       </section>
 

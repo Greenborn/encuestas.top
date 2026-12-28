@@ -20,8 +20,10 @@ import { autoUpdate } from '../composables/useVersion'
 .update-banner {
   position: fixed;
   bottom: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 1rem;
+  right: 1rem;
+  margin-inline: auto;
+  width: fit-content;
   z-index: 2000;
   display: flex;
   align-items: center;
@@ -31,5 +33,13 @@ import { autoUpdate } from '../composables/useVersion'
   padding: 0.75rem 1.25rem;
   border-radius: 0.5rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 575.98px) {
+  .update-banner {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
 }
 </style>

@@ -6,6 +6,7 @@ import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import WhatsappIcon from '@/assets/icons/whatsapp.svg'
 import TwitterIcon from '@/assets/icons/x.png'
 import FacebookIcon from '@/assets/icons/facebook.webp'
+import RedditIcon from '@/assets/icons/reddit.svg'
 import { copyToClipboard, enlaceEncuesta } from '@/utils/helpers'
 import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 
@@ -56,6 +57,12 @@ const handleCompartirTwitter = () => {
 
 const handleCompartirFacebook = () => {
   abrir(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(urlEncuesta.value)}`)
+}
+
+const handleCompartirReddit = () => {
+  const titulo = encodeURIComponent(`${invitaTexto.value} ${props.encuesta.titulo}`)
+  const url = encodeURIComponent(urlEncuesta.value)
+  abrir(`https://www.reddit.com/submit?url=${url}&title=${titulo}`)
 }
 
 const handleDescargarImagen = async () => {
@@ -119,6 +126,9 @@ onBeforeUnmount(() => clearTimeout(timer))
         </button>
         <button type="button" class="btn btn-outline-secondary cm-red" @click="handleCompartirFacebook">
           <img :src="FacebookIcon" alt="" width="28" height="28" class="cm-icono">Facebook
+        </button>
+        <button type="button" class="btn btn-outline-secondary cm-red" @click="handleCompartirReddit">
+          <img :src="RedditIcon" alt="" width="28" height="28" class="cm-icono">Reddit
         </button>
       </div>
     </section>
