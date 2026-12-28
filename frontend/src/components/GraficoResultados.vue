@@ -4,13 +4,18 @@ import { Chart, ArcElement, PieController, Tooltip, Legend } from 'chart.js'
 import { BarChart3, PieChart, Download } from 'lucide-vue-next'
 import ResultBar from '@/components/ui/ResultBar.vue'
 import { formatVotos, formatPercent, parseResultados } from '@/utils/helpers'
+import { urlPortada, leerRecorte } from '@/utils/portadas'
 
 Chart.register(ArcElement, PieController, Tooltip, Legend)
 
 const props = defineProps({
   resultados: { type: [Object, String], default: () => ({}) },
   opciones: { type: Array, required: true },
-  exportable: { type: Boolean, default: true }
+  exportable: { type: Boolean, default: true },
+  // Solo para la imagen descargada
+  titulo: { type: String, default: '' },
+  portada: { type: String, default: null },
+  recorte: { type: [String, Object], default: null }
 })
 
 const chartCanvas = ref(null)
@@ -99,42 +104,120 @@ const descargar = (canvas) => {
   link.click()
 }
 
-const conFondo = (src) => {
-  const out = document.createElement('canvas')
-  out.width = src.width
-  out.height = src.height
-  const ctx = out.getContext('2d')
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, out.width, out.height)
-  ctx.drawImage(src, 0, 0)
-  return out
-}
-
-const dibujarBarras = () => {
+const estilosImagen = () => {
   const css = getComputedStyle(document.documentElement)
   const ink = css.getPropertyValue('--c-ink').trim() || '#3B1E10'
   const ink2 = css.getPropertyValue('--c-ink-2').trim() || '#52607A'
   const track = css.getPropertyValue('--c-border').trim() || '#E3E6EC'
   const font = "'Figtree Variable', system-ui, sans-serif"
-  const W = 900, pad = 40, rowH = 72
-  const H = pad * 2 + 40 + filas.value.length * rowH
-  const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, W, H)
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = ink2
-  ctx.font = `600 20px ${font}`
-  ctx.textAlign = 'left'
-  ctx.fillText(`Total: ${formatVotos(totalVotos.value)}`, pad, pad + 20)
-  filas.value.forEach((f, i) => {
-    const y = pad + 40 + i * rowH
-    ctx.fillStyle = f.color
+  return { ink, ink2, track, font }
+}
+
+// Parte un texto en las líneas que entren en maxW, sin recortar la opción
+const partirTexto = (ctx, texto, maxW) => {
+  const lineas = []
+  let linea = ''
+  for (const palabra of String(texto).split(/\s+/).filter(Boolean)) {
+    const prueba = linea ? `${linea} ${palabra}` : palabra
+    if (ctx.measureText(prueba).width <= maxW) {
+      linea = prueba
+      continue
+    }
+    if (linea) lineas.push(linea)
+    linea = ''
+    // Palabras más anchas que la línea (ej. enlaces) se cortan por caracteres
+    for (const letra of palabra) {
+      if (linea && ctx.measureText(linea + letra).width > maxW) {
+        lineas.push(linea)
+        linea = ''
+      }
+      linea += letra
+    }
+  }
+  if (linea) lineas.push(linea)
+  return lineas
+}
+
+// La portada llega desde la API (otro origen): sin crossOrigin el canvas no se podría exportar
+const cargarPortada = () => new Promise(resolve => {
+  if (!props.portada) return resolve(null)
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.onload = () => resolve(img)
+  img.onerror = () => resolve(null) // sin portada la imagen se genera igual, con fondo blanco
+  img.src = urlPortada(props.portada, 'full')
+})
+
+// Cubre todo el lienzo sin deformar, centrando en la zona elegida al encuadrar
+const dibujarFondo = (ctx, img, W, H) => {
+  const r = leerRecorte(props.recorte)
+  const escala = Math.max(W / img.width, H / img.height)
+  const w = img.width * escala, h = img.height * escala
+  const centrar = (lienzo, lado, foco) => Math.min(0, Math.max(lienzo - lado, lienzo / 2 - lado * foco))
+  ctx.drawImage(img, centrar(W, w, r ? r.x + r.ancho / 2 : 0.5), centrar(H, h, r ? r.y + r.alto / 2 : 0.5), w, h)
+}
+
+// Texto y formas llevan reborde blanco cuando hay imagen de fondo
+const escribir = (ctx, texto, x, y, conReborde) => {
+  if (conReborde) {
+    ctx.save()
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 7
+    ctx.lineJoin = 'round'
+    ctx.strokeText(texto, x, y)
+    ctx.restore()
+  }
+  ctx.fillText(texto, x, y)
+}
+
+const punto = (ctx, x, y, color, conReborde) => {
+  if (conReborde) {
+    ctx.fillStyle = '#ffffff'
     ctx.beginPath()
-    ctx.arc(pad + 8, y + 14, 8, 0, Math.PI * 2)
+    ctx.arc(x, y, 12, 0, Math.PI * 2)
     ctx.fill()
+  }
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(x, y, 8, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+// Lienzo común: fondo, título y total. altoCuerpo es lo que ocupa el gráfico debajo
+const crearLienzo = (fondo, altoCuerpo) => {
+  const { ink, ink2, font } = estilosImagen()
+  const W = 900, pad = 40, lineaTitulo = 42
+  const c = document.createElement('canvas')
+  const ctx = c.getContext('2d')
+  const fontTitulo = `800 32px ${font}`
+  ctx.font = fontTitulo
+  const titulo = partirTexto(ctx, props.titulo, W - pad * 2)
+  const altoTitulo = titulo.length ? titulo.length * lineaTitulo + 12 : 0
+  const inicio = pad + altoTitulo + 40
+  c.width = W
+  c.height = inicio + altoCuerpo + pad
+
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, W, c.height)
+  if (fondo) dibujarFondo(ctx, fondo, W, c.height)
+  ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'left'
+  ctx.fillStyle = ink
+  ctx.font = fontTitulo
+  titulo.forEach((linea, n) => escribir(ctx, linea, pad, pad + 30 + n * lineaTitulo, !!fondo))
+  ctx.fillStyle = fondo ? ink : ink2
+  ctx.font = `600 20px ${font}`
+  escribir(ctx, `Total: ${formatVotos(totalVotos.value)}`, pad, pad + altoTitulo + 20, !!fondo)
+  return { c, ctx, W, pad, inicio }
+}
+
+const dibujarBarras = (fondo) => {
+  const { ink, ink2, track, font } = estilosImagen()
+  const rowH = 72, conReborde = !!fondo
+  const { c, ctx, W, pad, inicio } = crearLienzo(fondo, filas.value.length * rowH)
+  filas.value.forEach((f, i) => {
+    const y = inicio + i * rowH
+    punto(ctx, pad + 8, y + 14, f.color, conReborde)
     ctx.fillStyle = ink
     ctx.font = `600 22px ${font}`
     ctx.textAlign = 'left'
@@ -142,12 +225,16 @@ const dibujarBarras = () => {
     const maxW = W - pad * 2 - 260
     while (texto.length > 1 && ctx.measureText(texto).width > maxW) texto = texto.slice(0, -1)
     if (texto !== f.label) texto = texto.trimEnd() + '…'
-    ctx.fillText(texto, pad + 28, y + 22)
-    ctx.fillStyle = ink2
-    ctx.font = `500 20px ${font}`
+    escribir(ctx, texto, pad + 28, y + 22, conReborde)
+    ctx.fillStyle = conReborde ? ink : ink2
+    ctx.font = `${conReborde ? 700 : 500} 20px ${font}`
     ctx.textAlign = 'right'
-    ctx.fillText(`${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22)
+    escribir(ctx, `${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22, conReborde)
     const bw = W - pad * 2
+    if (conReborde) {
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(pad - 4, y + 32, bw + 8, 22)
+    }
     ctx.fillStyle = track
     ctx.fillRect(pad, y + 36, bw, 14)
     ctx.fillStyle = f.color
@@ -156,9 +243,63 @@ const dibujarBarras = () => {
   return c
 }
 
-const descargarGrafico = () => {
-  if (enTorta.value && chartCanvas.value) descargar(conFondo(chartCanvas.value))
-  else descargar(dibujarBarras())
+// La leyenda de pantalla es HTML, así que la imagen dibuja la torta y sus referencias
+const dibujarTorta = (fondo) => {
+  const { ink, ink2, font } = estilosImagen()
+  const fontLabel = `600 22px ${font}`
+  const radio = 210, lineH = 28, conReborde = !!fondo
+  const medida = document.createElement('canvas').getContext('2d')
+  medida.font = fontLabel
+  const items = filas.value.map(f => {
+    const lineas = partirTexto(medida, f.label, 900 - 40 * 2 - 28 - 240)
+    return { ...f, lineas, alto: Math.max(1, lineas.length) * lineH + 16 }
+  })
+  const altoLeyenda = items.reduce((s, i) => s + i.alto, 0)
+  const { c, ctx, W, pad, inicio } = crearLienzo(fondo, radio * 2 + 40 + altoLeyenda)
+  const inicioLeyenda = inicio + radio * 2 + 40
+
+  const cx = W / 2, cy = inicio + radio
+  if (conReborde) {
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(cx, cy, radio + 8, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const porciones = filasTorta.value
+  let angulo = -Math.PI / 2
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 3
+  porciones.forEach(f => {
+    const fin = angulo + (f.votos / totalVotos.value) * Math.PI * 2
+    ctx.fillStyle = f.color
+    ctx.beginPath()
+    if (porciones.length > 1) ctx.moveTo(cx, cy)
+    ctx.arc(cx, cy, radio, angulo, fin)
+    ctx.closePath()
+    ctx.fill()
+    if (porciones.length > 1) ctx.stroke()
+    angulo = fin
+  })
+
+  let y = inicioLeyenda
+  items.forEach(f => {
+    punto(ctx, pad + 8, y + 14, f.color, conReborde)
+    ctx.fillStyle = ink
+    ctx.font = fontLabel
+    ctx.textAlign = 'left'
+    f.lineas.forEach((linea, n) => escribir(ctx, linea, pad + 28, y + 22 + n * lineH, conReborde))
+    ctx.fillStyle = conReborde ? ink : ink2
+    ctx.font = `${conReborde ? 700 : 500} 20px ${font}`
+    ctx.textAlign = 'right'
+    escribir(ctx, `${formatVotos(f.votos)} · ${formatPercent(f.porcentaje)}`, W - pad, y + 22, conReborde)
+    y += f.alto
+  })
+  return c
+}
+
+const descargarGrafico = async () => {
+  const fondo = await cargarPortada()
+  descargar(enTorta.value ? dibujarTorta(fondo) : dibujarBarras(fondo))
 }
 </script>
 

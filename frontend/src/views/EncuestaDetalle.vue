@@ -433,7 +433,7 @@ const cancelarVotoPendiente = () => {
               Los resultados de esta encuesta son privados: solo los ven quienes votaron y quien la creó.<template v-if="esGoogle && !logueado"> Si ya votaste, ingresá con tu cuenta para verlos.</template>
             </p>
             <GraficoResultados v-else-if="hayOpciones" :resultados="encuesta.resultado_preliminar || {}"
-              :opciones="encuesta.opciones" />
+              :opciones="encuesta.opciones" :titulo="encuesta.titulo" :portada="encuesta.portada" :recorte="encuesta.portada_recorte" />
             <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
             <p class="detalle-denuncia">
