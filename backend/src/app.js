@@ -13,6 +13,7 @@ const usuariosRoutes = require('./routes/usuarios');
 const estadisticasRoutes = require('./routes/estadisticas');
 
 // Importar middlewares
+const { directorio: directorioPortadas } = require('./utils/portadas');
 const { generalLimiter } = require('./middleware/rateLimiter');
 
 const app = express();
@@ -45,6 +46,16 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+
+// Portadas: bajo /api para que las alcance el mismo proxy. Antes del límite general (un listado pide
+// muchas imágenes). El nombre cambia con cada subida, por eso se cachean como inmutables.
+app.use('/api/portadas', express.static(directorioPortadas(), {
+  index: false,
+  immutable: true,
+  maxAge: '30d',
+  // helmet pone same-origin: la web está en otro origen que la API
+  setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+}));
 
 // Rate limiting general
 app.use(generalLimiter);

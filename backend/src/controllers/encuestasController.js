@@ -11,6 +11,7 @@ const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, idVotanteInvitacion }
 const { votanteInvitado, cuentaUsoInvitacion } = require('../auth/privacidad');
 
 const eventosSgi = require('../utils/eventosSgi');
+const { borrarPortada } = require('../utils/portadas');
 
 const MODOS = ['google', 'anonima', 'invitacion'];
 
@@ -359,6 +360,7 @@ class EncuestasController {
       const borradas = await db('encuesta')
         .where('id_encuesta', id)
         .del();
+      if (borradas) await borrarPortada(encuesta.portada);
       if (borradas && contenido) eventosSgi.encuestaEliminada(contenido);
 
       res.json({
@@ -431,7 +433,9 @@ class EncuestasController {
     return {
       puede_votar: habilitado && !yaVoto && abierta,
       ya_voto: yaVoto,
-      es_propietario: esDuenio(req, encuesta.id_usuario, hashes)
+      es_propietario: esDuenio(req, encuesta.id_usuario, hashes),
+      // Portada: solo encuestas creadas con cuenta, y solo desde esa cuenta
+      puede_editar_portada: !!req.user && esDuenio(req, encuesta.id_usuario, [])
     };
   }
 

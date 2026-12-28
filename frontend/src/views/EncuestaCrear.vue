@@ -3,9 +3,11 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Trash2, Loader2, LogIn } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
+import BarraProgreso from '@/components/ui/BarraProgreso.vue'
 import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
 import { mensajeError, codigoError } from '@/utils/errores'
 import { nextColor, isValidHexColor } from '@/utils/helpers'
+import { TIPOS_PORTADA, errorArchivoPortada, reducirImagen } from '@/utils/portadas'
 
 const MAX_OPCIONES = 10
 const MIN_OPCIONES = 2
@@ -44,6 +46,32 @@ const loading = ref(false)
 const error = ref(null)
 const errors = ref({})
 const aviso = ref('')
+
+// Portada (solo con cuenta): se sube después de crear la encuesta
+const portada = ref(null)
+const vistaPortada = ref('')
+const progresoPortada = ref(null)
+const quitarPortada = () => {
+  if (vistaPortada.value) URL.revokeObjectURL(vistaPortada.value)
+  vistaPortada.value = ''
+  portada.value = null
+  delete errors.value.portada
+  const input = document.getElementById('portada')
+  if (input) input.value = ''
+}
+const elegirPortada = (evento) => {
+  const archivo = evento.target.files?.[0]
+  quitarPortada()
+  if (!archivo) return
+  const problema = errorArchivoPortada(archivo)
+  if (problema) {
+    errors.value.portada = problema
+    return
+  }
+  portada.value = archivo
+  vistaPortada.value = URL.createObjectURL(archivo)
+}
+onBeforeUnmount(quitarPortada)
 
 const puedeAgregar = computed(() => opciones.value.length < MAX_OPCIONES)
 
@@ -217,7 +245,20 @@ const handleSubmit = async () => {
 
     const result = await encuestasService.crearEncuesta(payload, { anonimo: sinCuenta.value })
     borrarBorrador()
-    router.push(`/encuestas/${result.data.id_encuesta}${esInvitacion.value ? '/invitaciones' : ''}`)
+    const id = result.data.id_encuesta
+    // La encuesta ya existe: si la imagen falla, se reintenta desde el detalle
+    let errorPortada = ''
+    if (portada.value && logueado.value) {
+      try {
+        progresoPortada.value = 0
+        await encuestasService.subirPortada(id, await reducirImagen(portada.value), (p) => { progresoPortada.value = p })
+      } catch (err) {
+        console.error('Error subiendo la portada:', err)
+        errorPortada = `La encuesta se creó, pero no pudimos subir la portada. ${mensajeError(err, 'Probá agregarla de nuevo.')}`
+      }
+    }
+    if (errorPortada) router.push({ path: `/encuestas/${id}`, state: { errorPortada } })
+    else router.push(`/encuestas/${id}${esInvitacion.value ? '/invitaciones' : ''}`)
   } catch (err) {
     const codigo = codigoError(err)
     anonDeshabilitada.value = codigo === 'ANON_DISABLED'
@@ -333,6 +374,25 @@ const handleCancelar = () => {
           ></textarea>
         </div>
 
+        <div v-if="logueado" class="mb-4">
+          <label for="portada" class="form-label">Imagen de portada (opcional)</label>
+          <input
+            id="portada"
+            type="file"
+            :accept="TIPOS_PORTADA"
+            class="form-control"
+            :class="{ 'is-invalid': errors.portada }"
+            aria-describedby="portada-ayuda"
+            @change="elegirPortada"
+          >
+          <div id="portada-ayuda" class="form-text">Se muestra en la encuesta y al compartirla en redes. Queda mejor apaisada.</div>
+          <div v-if="errors.portada" class="invalid-feedback d-block">{{ errors.portada }}</div>
+          <div v-if="vistaPortada" class="mt-2">
+            <img :src="vistaPortada" alt="Vista previa de la portada" class="portada-previa">
+            <button type="button" class="btn btn-outline-secondary btn-sm d-block mt-2" @click="quitarPortada">Quitar imagen</button>
+          </div>
+        </div>
+
         <div class="mb-4">
           <label for="fecha_finalizacion" class="form-label">Fecha de cierre</label>
           <input
@@ -423,6 +483,8 @@ const handleCancelar = () => {
           <span class="visually-hidden" role="status" aria-live="polite">{{ aviso }}</span>
         </fieldset>
 
+        <BarraProgreso v-if="progresoPortada !== null" :valor="progresoPortada" class="mb-3" />
+
         <div class="crear-acciones">
           <button type="button" class="btn btn-outline-secondary" :disabled="loading" @click="handleCancelar">
             Cancelar
@@ -445,6 +507,7 @@ const handleCancelar = () => {
 .crear-head p { color: var(--c-ink-2); margin: 0; }
 .crear-form { padding: 1.5rem; }
 .fecha { max-width: 220px; }
+.portada-previa { max-width: 100%; max-height: 240px; border-radius: var(--radius-sm); }
 .modo { border: 0; padding: 0; min-width: 0; display: grid; gap: 0.5rem; }
 .modo legend { float: none; font-size: 1rem; width: auto; margin-bottom: 0.25rem; }
 .modo-opcion { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 44px; padding: 0.75rem; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); cursor: pointer; }

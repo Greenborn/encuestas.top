@@ -90,7 +90,9 @@ const VARIABLES_BASE = {
 };
 
 function definirEntorno(extra = {}) {
-  Object.assign(process.env, VARIABLES_BASE, extra);
+  // Las pruebas nunca escriben en public/portadas
+  const PORTADAS_DIR = path.join(require('os').tmpdir(), `encuestas-portadas-test-${process.pid}`);
+  Object.assign(process.env, VARIABLES_BASE, { PORTADAS_DIR }, extra);
 }
 
 function bloquearDotenv() {

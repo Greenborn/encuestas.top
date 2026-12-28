@@ -3,9 +3,10 @@ const router = express.Router();
 const EncuestasController = require('../controllers/encuestasController');
 const OpcionesController = require('../controllers/opcionesController');
 const VotosController = require('../controllers/votosController');
-const { authSesionDiferida, authSesionOpcional } = require('../auth/sso');
+const PortadaController = require('../controllers/portadaController');
+const { authSesion, authSesionDiferida, authSesionOpcional } = require('../auth/sso');
 const { cargarAnon } = require('../auth/anonimo');
-const { votingLimiter, createPollLimiter } = require('../middleware/rateLimiter');
+const { votingLimiter, createPollLimiter, portadaLimiter } = require('../middleware/rateLimiter');
 const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimiter } = require('../middleware/anonLimiters');
 
 // Solo enteros positivos: la base convertiría "1abc" en 1
@@ -51,6 +52,27 @@ router.delete('/:id',
   authSesionDiferida,
   cargarAnon,
   EncuestasController.eliminarEncuesta
+);
+
+// Imagen de portada: solo encuestas creadas con cuenta de Google, y solo su creador
+router.post('/:id/portada/subidas',
+  authSesion,
+  portadaLimiter,
+  PortadaController.autorizar,
+  PortadaController.iniciarSubida
+);
+
+router.put('/:id/portada/subidas/:subida',
+  authSesion,
+  PortadaController.autorizar,
+  PortadaController.leerFragmento,
+  PortadaController.recibirFragmento
+);
+
+router.delete('/:id/portada',
+  authSesion,
+  PortadaController.autorizar,
+  PortadaController.eliminar
 );
 
 // Rutas de opciones de encuesta

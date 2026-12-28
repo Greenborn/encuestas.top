@@ -6,6 +6,7 @@ import { isAuthenticated } from '@/session/sso'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import ModoBadge from '@/components/ui/ModoBadge.vue'
 import ResultBar from '@/components/ui/ResultBar.vue'
+import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 
 const MAX_OPCIONES = 3
 
@@ -51,6 +52,8 @@ const puedeVotar = computed(() => {
 
 <template>
   <article class="encuesta-card card">
+    <PortadaEncuesta :nombre="encuesta.portada" class="mb-3" />
+
     <div class="encuesta-card-top">
       <span class="encuesta-card-badges">
         <StatusBadge :expired="encuestaExpirada" />

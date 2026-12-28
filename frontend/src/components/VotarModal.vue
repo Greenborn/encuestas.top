@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { AlertCircle } from 'lucide-vue-next'
 import LoadingState from '@/components/ui/LoadingState.vue'
+import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 import ConfirmarVotoModal from './ConfirmarVotoModal.vue'
 import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import encuestasService from '@/services/encuestasService'
@@ -105,6 +106,7 @@ onMounted(cargarOpciones)
 
 <template>
   <div>
+    <PortadaEncuesta :nombre="encuesta.portada" class="mb-3" />
     <h3 class="vm-pregunta">{{ encuesta.titulo }}</h3>
     <p v-if="encuesta.descripcion" class="vm-descripcion">{{ encuesta.descripcion }}</p>
 

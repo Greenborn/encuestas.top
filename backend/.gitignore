@@ -72,3 +72,6 @@ jspm_packages/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Imágenes de portada subidas por usuarios
+public/portadas/

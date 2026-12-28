@@ -1,12 +1,15 @@
 <script setup>
 import { ref, computed, watch, h, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert, Trash2, Info } from 'lucide-vue-next'
+import { ArrowLeft, Share2, CalendarClock, CircleCheck, TriangleAlert, Trash2, Info, ImagePlus } from 'lucide-vue-next'
 import encuestasService from '@/services/encuestasService'
 import { isAuthenticated, getSSOLoginUrl } from '../session/sso'
 import { esModoInvitacion, isExpired, formatDateShort, textoCierre, esModoGoogle, TEXTO_ANON_RESULTADOS } from '@/utils/helpers'
 import { mensajeError } from '@/utils/errores'
 import { mailtoDenuncia } from '@/utils/contacto'
+import { TIPOS_PORTADA, errorArchivoPortada, reducirImagen } from '@/utils/portadas'
+import BarraProgreso from '@/components/ui/BarraProgreso.vue'
+import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 import GraficoResultados from '@/components/GraficoResultados.vue'
 import CompartirModal from '@/components/CompartirModal.vue'
 import VotarModal from '@/components/VotarModal.vue'
@@ -86,6 +89,39 @@ const abrirBorrado = () => {
     confirmar_accion: borrarEncuesta
   })
 }
+const inputPortada = ref(null)
+const guardandoPortada = ref(false)
+const progresoPortada = ref(null)
+// Si la subida falló al crear la encuesta, se avisa acá para reintentar
+const errorPortada = ref(history.state?.errorPortada || '')
+
+const cambiarPortada = async (accion) => {
+  guardandoPortada.value = true
+  errorPortada.value = ''
+  try {
+    await accion(encuesta.value.id_encuesta)
+    await cargarDatos({ silencioso: true })
+  } catch (err) {
+    console.error('Error con la portada:', err)
+    errorPortada.value = mensajeError(err, 'No pudimos guardar la portada. Probá de nuevo en unos instantes.')
+  } finally {
+    guardandoPortada.value = false
+    progresoPortada.value = null
+  }
+}
+const elegirPortada = async (evento) => {
+  const archivo = evento.target.files?.[0]
+  evento.target.value = ''
+  if (!archivo) return
+  errorPortada.value = errorArchivoPortada(archivo)
+  if (errorPortada.value) return
+  await cambiarPortada(async (id) => {
+    progresoPortada.value = 0
+    await encuestasService.subirPortada(id, await reducirImagen(archivo), (p) => { progresoPortada.value = p })
+  })
+}
+const quitarPortada = () => cambiarPortada((id) => encuestasService.eliminarPortada(id))
+
 const ocultos = computed(() => !!encuesta.value?.resultados_ocultos)
 const hayOpciones = computed(() => !!encuesta.value && Array.isArray(encuesta.value.opciones) && encuesta.value.opciones.length > 0)
 
@@ -124,6 +160,7 @@ const resetEstado = () => {
   ocultar_modal()
   gracias.value = false
   errorVotoPendiente.value = null
+  errorPortada.value = ''
 }
 
 const handleVotar = () => {
@@ -289,7 +326,10 @@ const cancelarVotoPendiente = () => {
           </div>
         </div>
 
+        <div v-if="errorPortada" class="alert alert-danger" role="alert">{{ errorPortada }}</div>
+
         <article class="detalle-card">
+          <PortadaEncuesta :nombre="encuesta.portada" class="detalle-portada" />
           <header class="detalle-head">
             <div class="detalle-badges">
               <StatusBadge :expired="cerrada" />
@@ -306,6 +346,18 @@ const cancelarVotoPendiente = () => {
           </header>
 
           <div class="detalle-body">
+            <div v-if="encuesta.puede_editar_portada" class="d-flex flex-wrap gap-2 mb-3">
+              <input ref="inputPortada" type="file" :accept="TIPOS_PORTADA" class="d-none" @change="elegirPortada">
+              <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="guardandoPortada" @click="inputPortada.click()">
+                <ImagePlus :size="16" aria-hidden="true" />
+                {{ guardandoPortada ? 'Guardando…' : encuesta.portada ? 'Cambiar portada' : 'Agregar portada' }}
+              </button>
+              <button v-if="encuesta.portada" type="button" class="btn btn-outline-danger btn-sm" :disabled="guardandoPortada" @click="quitarPortada">
+                Quitar portada
+              </button>
+              <BarraProgreso v-if="progresoPortada !== null" :valor="progresoPortada" class="w-100" />
+            </div>
+
             <div v-if="gracias" class="alert alert-success d-flex align-items-start gap-2" role="status">
               <CircleCheck :size="20" class="flex-none mt-1" aria-hidden="true" />
               <span><strong>¡Gracias por votar!</strong> Tu voto quedó registrado y ya se suma a los resultados.</span>
@@ -391,6 +443,7 @@ const cancelarVotoPendiente = () => {
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
+.detalle-portada { border-radius: 0; }
 .detalle-head { padding: 1.5rem; border-bottom: 1px solid var(--c-border); background: var(--c-accent-soft); }
 .detalle-titulo { font-size: clamp(1.5rem, 4vw, 2.25rem); font-weight: 700; margin: 0.75rem 0 0.5rem; overflow-wrap: anywhere; color: var(--c-ink); }
 .detalle-descripcion { color: var(--c-ink); margin: 0 0 0.75rem; overflow-wrap: anywhere; white-space: pre-line; }

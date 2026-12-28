@@ -6,6 +6,14 @@ const BASE_URL = process.env.SERVICE_BASE_URL || '';
 
 const router = express.Router();
 
+const IMAGEN_POR_DEFECTO = 'https://encuesta.top/icon-encuesta.png';
+const PORTADAS_BASE_URL = process.env.PORTADAS_BASE_URL || 'https://api.encuesta.top/api/portadas';
+
+// URL de la portada (variante para redes), o el ícono del sitio si no tiene
+export function imagenEncuesta(portada) {
+  return /^[0-9a-f]{32}$/.test(portada || '') ? `${PORTADAS_BASE_URL}/${portada}-og.jpg` : IMAGEN_POR_DEFECTO;
+}
+
 // Escapa un valor para interpolarlo en texto o atributos HTML
 export function escapeHtml(value) {
   if (value === null || value === undefined) return '';
@@ -34,6 +42,9 @@ export function renderEncuestaHtml(encuesta, url, redirectUrl) {
   const descripcion = escapeHtml(encuesta.descripcion?.trim() || DESCRIPCION_POR_DEFECTO);
   const urlE = escapeHtml(url);
   const redirE = escapeHtml(redirectUrl);
+  const imagen = imagenEncuesta(encuesta.portada);
+  const imagenE = escapeHtml(imagen);
+  const tarjeta = imagen === IMAGEN_POR_DEFECTO ? 'summary' : 'summary_large_image';
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -44,19 +55,19 @@ export function renderEncuestaHtml(encuesta, url, redirectUrl) {
   <meta property="og:description" content="${descripcion}" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${urlE}" />
-  <meta property="og:image" content="https://encuesta.top/icon-encuesta.png" />
+  <meta property="og:image" content="${imagenE}" />
   <meta property="og:site_name" content="Encuesta.top" />
   <meta property="og:locale" content="es_AR" />
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="${tarjeta}" />
   <meta name="twitter:title" content="${titulo}" />
   <meta name="twitter:description" content="${descripcion}" />
-  <meta name="twitter:image" content="https://encuesta.top/icon-encuesta.png" />
+  <meta name="twitter:image" content="${imagenE}" />
   <meta name="twitter:url" content="${urlE}" />
   <meta name="description" content="${descripcion}" />
   <meta name="keywords" content="encuesta, votación, resultados, preguntas" />
   <meta itemprop="name" content="${titulo}" />
   <meta itemprop="description" content="${descripcion}" />
-  <meta itemprop="image" content="https://encuesta.top/icon-encuesta.png" />
+  <meta itemprop="image" content="${imagenE}" />
   <meta name="robots" content="${encuesta.privada ? 'noindex, nofollow' : 'index, follow'}" />
   <meta name="referrer" content="no-referrer" />
   <noscript><meta http-equiv="refresh" content="0; url=${redirE}" /></noscript>

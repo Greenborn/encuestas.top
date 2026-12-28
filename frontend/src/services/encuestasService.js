@@ -3,6 +3,8 @@ import { escribirComoAnonimo } from '@/services/anonimoService'
 import { isAuthenticated } from '@/session/sso'
 import { codigoError } from '@/utils/errores'
 
+const TAMANIO_FRAGMENTO = 256 * 1024
+
 /**
  * Servicio para gestión de encuestas
  */
@@ -69,6 +71,41 @@ export default {
         else throw err
       }
     }
+    return response.data
+  },
+
+  /**
+   * Subir o reemplazar la portada (solo encuestas propias creadas con Google)
+   */
+  async subirPortada(id, imagen, alAvanzar = () => {}) {
+    const base = `/encuestas/${id}/portada/subidas`
+    const { subida } = (await apiClient.post(base, { total: imagen.size })).data.data
+    let posicion = 0
+    let fallos = 0
+    for (;;) {
+      const fragmento = imagen.slice(posicion, posicion + TAMANIO_FRAGMENTO)
+      try {
+        const { data } = (await apiClient.put(`${base}/${subida}`, fragmento, {
+          params: { posicion },
+          headers: { 'Content-Type': 'application/octet-stream' },
+          onUploadProgress: (e) => alAvanzar(Math.min(100, Math.round((posicion + e.loaded) * 100 / imagen.size)))
+        })).data
+        if (data.portada) return data
+        posicion = data.recibido
+        fallos = 0
+        alAvanzar(Math.round(posicion * 100 / imagen.size))
+      } catch (err) {
+        // Se reintenta el fragmento ante cortes de red o errores pasajeros
+        const status = err?.response?.status
+        if (++fallos > 3 || (status && status < 500 && status !== 409)) throw err
+        posicion = err?.response?.data?.data?.recibido ?? posicion
+        await new Promise((r) => setTimeout(r, fallos * 1000))
+      }
+    }
+  },
+
+  async eliminarPortada(id) {
+    const response = await apiClient.delete(`/encuestas/${id}/portada`)
     return response.data
   },
 

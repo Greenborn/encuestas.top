@@ -7,6 +7,7 @@ import WhatsappIcon from '@/assets/icons/whatsapp.svg'
 import TwitterIcon from '@/assets/icons/x.png'
 import FacebookIcon from '@/assets/icons/facebook.webp'
 import { copyToClipboard, enlaceEncuesta } from '@/utils/helpers'
+import PortadaEncuesta from '@/components/ui/PortadaEncuesta.vue'
 
 // Cuerpo de modal: parametros = { encuesta, grafico? (componente opcional con el gráfico) }
 const pp = defineProps({
@@ -83,6 +84,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <div>
     <div class="cm-preview">
+      <PortadaEncuesta :nombre="encuesta.portada" class="mb-3" />
       <h3 class="cm-titulo">{{ encuesta.titulo }}</h3>
       <p v-if="encuesta.descripcion" class="cm-descripcion">{{ encuesta.descripcion }}</p>
     </div>

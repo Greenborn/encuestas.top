@@ -93,3 +93,14 @@ test('ruta: el script traslada el codigo del # a la redireccion', async () => {
   assert.ok(destino(`#invitacion=${codigo}`).endsWith(`/#/encuestas/7?invitacion=${codigo}`));
   for (const hash of ['', '#invitacion="><x']) assert.ok(destino(hash).endsWith('/#/encuestas/7'));
 });
+
+test('og:image usa la portada y, sin ella o con un valor raro, el icono', () => {
+  const portada = 'ab'.repeat(16);
+  const con = renderEncuestaHtml({ titulo: 'T', portada }, 'u', 'r');
+  assert.ok(con.includes(`og:image" content="https://api.encuesta.top/api/portadas/${portada}-og.jpg"`));
+  assert.ok(con.includes('twitter:card" content="summary_large_image"'));
+  for (const valor of [null, '"><script>']) {
+    const sin = renderEncuestaHtml({ titulo: 'T', portada: valor }, 'u', 'r');
+    assert.ok(sin.includes('og:image" content="https://encuesta.top/icon-encuesta.png"'));
+  }
+});

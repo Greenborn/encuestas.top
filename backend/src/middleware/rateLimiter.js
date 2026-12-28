@@ -57,7 +57,22 @@ const createPollLimiter = rateLimit({
   }
 });
 
+// Subida de portadas: procesar imágenes cuesta CPU
+const portadaLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  message: {
+    success: false,
+    message: 'Has alcanzado el límite de imágenes subidas por hora',
+    error: 'COVER_RATE_LIMIT_EXCEEDED'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `portada-${req.user.id}`
+});
+
 module.exports = {
+  portadaLimiter,
   generalLimiter,
   votingLimiter,
   createPollLimiter
