@@ -67,11 +67,16 @@ test('dedupe: una vez por visitante, encuesta y ventana', async (t) => {
   assert.equal(envios.length, 1);
   await eventosSgi.consultaRegistrada(encuesta, { ip: '10.0.0.2' });
   await eventosSgi.consultaRegistrada({ ...encuesta, id_encuesta: 21 }, ana);
-  await eventosSgi.votoRegistrado(encuesta, ana);
-  assert.equal(envios.length, 4);
-  ahora += 30 * 60000;
+  assert.equal(envios.length, 3);
+  await eventosSgi.votoRegistrado(encuesta);
+  await eventosSgi.votoRegistrado(encuesta);
+  assert.equal(envios.length, 5); // cada voto avisa
+  ahora += 15 * 60000 - 1;
   await eventosSgi.consultaRegistrada(encuesta, ana);
   assert.equal(envios.length, 5);
+  ahora += 1;
+  await eventosSgi.consultaRegistrada(encuesta, ana);
+  assert.equal(envios.length, 6);
 });
 
 test('dedupe de inicio de sesión por usuario', async (t) => {

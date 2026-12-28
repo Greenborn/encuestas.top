@@ -2,7 +2,7 @@
 // Puente hacia el paquete npm @greenborn/express-greenborn-sgi-eventos.
 // Aviso de eventos al panel del SGI. Es secundario: va en segundo plano, con tiempo límite,
 // y nunca hace fallar la operación. Sin SGI_EVENTOS_URL y SGI_EVENTOS_API_KEY no envía nada.
-// Consultas, votos e inicios de sesión se deduplican por visitante (ver yaAvisado).
+// Consultas e inicios de sesión se deduplican por visitante (ver yaAvisado).
 // No incluir IP, usuario, código de invitación ni opción votada.
 // Alta, cambios y bajas llevan el contenido completo (también de las privadas) para poder moderar.
 const crypto = require('crypto');
@@ -13,16 +13,16 @@ function enviar(tipo, mensaje, datos) {
   return sgi.evento(tipo, mensaje, datos);
 }
 
-// Ventana por visitante: mismo tipo, encuesta y visitante se avisa una vez cada SGI_DEDUPE_MINUTOS
-// (30 por defecto; 0 desactiva). Solo en memoria y por proceso; la IP o el usuario quedan como hash.
+// Ventana por visitante: mismo tipo, encuesta y visitante se avisa una vez por ventana. Solo en memoria y por proceso; la IP o el usuario quedan como hash.
+const MINUTOS_CONSULTA = 15;
+const MINUTOS_SESION = 30;
 const MAX_AVISOS = 10000;
 const SAL = crypto.randomBytes(16);
 const avisados = new Map(); // clave -> momento del aviso, del más antiguo al más nuevo
 
-function yaAvisado(tipo, id_encuesta, visitante) {
-  const minutos = Number(process.env.SGI_DEDUPE_MINUTOS || 30);
-  const ventana = (Number.isFinite(minutos) && minutos >= 0 ? minutos : 30) * 60000;
-  if (!ventana || !visitante) return false;
+function yaAvisado(tipo, id_encuesta, visitante, minutos) {
+  if (!visitante) return false;
+  const ventana = minutos * 60000;
   const clave = crypto.createHmac('sha256', SAL).update(`${tipo}|${id_encuesta}|${visitante}`).digest('hex');
   const ahora = Date.now();
   const anterior = avisados.get(clave);
@@ -39,11 +39,10 @@ function ipVisitante(req) {
 }
 
 // En los votos el título solo se informa en las encuestas públicas
-function votoRegistrado(encuesta, req) {
+function votoRegistrado(encuesta) {
   const privada = Boolean(encuesta.privada);
   const id = Number(encuesta.id_encuesta);
   const titulo = privada ? undefined : encuesta.titulo;
-  if (yaAvisado('voto_registrado', id, ipVisitante(req))) return Promise.resolve(false);
   const mensaje = `Nuevo voto en la encuesta #${id}${titulo ? `: ${titulo}` : ' (privada)'}`.slice(0, 1000);
   return enviar('voto_registrado', mensaje, { id_encuesta: id, modo: encuesta.modo, privada, titulo });
 }
@@ -54,7 +53,7 @@ function consultaRegistrada(encuesta, req) {
   const privada = Boolean(encuesta.privada);
   const id = Number(encuesta.id_encuesta);
   const titulo = privada ? undefined : encuesta.titulo;
-  if (yaAvisado('encuesta_consultada', id, ipVisitante(req))) return Promise.resolve(false);
+  if (yaAvisado('encuesta_consultada', id, ipVisitante(req), MINUTOS_CONSULTA)) return Promise.resolve(false);
   const mensaje = `Consulta de la encuesta #${id}${titulo ? `: ${titulo}` : ' (privada)'}`.slice(0, 1000);
   return enviar('encuesta_consultada', mensaje, { id_encuesta: id, modo: encuesta.modo, privada, titulo });
 }
@@ -117,7 +116,7 @@ module.exports = {
     }
   },
   // Sin datos de la cuenta: solo se informa que hubo un ingreso
-  inicioSesion: (req) => yaAvisado('inicio_sesion', '', req?.user?.id ?? ipVisitante(req))
+  inicioSesion: (req) => yaAvisado('inicio_sesion', '', req?.user?.id ?? ipVisitante(req), MINUTOS_SESION)
     ? Promise.resolve(false)
     : enviar('inicio_sesion', 'Un usuario inició sesión'),
   votoRegistrado,
