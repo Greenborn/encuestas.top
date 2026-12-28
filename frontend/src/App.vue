@@ -41,8 +41,9 @@ const irAlContenido = () => {
         <nav class="site-footer-links" aria-label="Información legal">
           <router-link to="/privacidad-encuestas">Privacidad e imágenes</router-link>
           <router-link to="/cookies">Cookies</router-link>
-          <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
-          <a href="https://greenborn.com.ar/condiciones-servicio.html" target="_blank" rel="noopener">Condiciones de servicio</a>
+          <a href="/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
+          <a href="/condiciones-uso.html" target="_blank" rel="noopener">Condiciones de uso</a>
+          <a href="/eliminacion-datos.html" target="_blank" rel="noopener">Eliminación de datos</a>
         </nav>
         <p class="site-footer-credit">
           Un desarrollo de <a href="https://greenborn.com.ar" target="_blank" rel="noopener">Greenborn Software</a>

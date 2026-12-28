@@ -118,7 +118,7 @@ const elementos = [
         </p>
         <p>
           Más información en la
-          <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.
+          <a href="/politica-privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.
         </p>
       </section>
 

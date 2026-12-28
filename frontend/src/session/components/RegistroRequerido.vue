@@ -19,9 +19,9 @@
         </button>
         <p class="registro-legal">
           Al ingresar aceptás la
-          <a href="https://greenborn.com.ar/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
+          <a href="/politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
           y las
-          <a href="https://greenborn.com.ar/condiciones-servicio.html" target="_blank" rel="noopener">Condiciones de servicio</a>.
+          <a href="/condiciones-uso.html" target="_blank" rel="noopener">Condiciones de uso</a>.
         </p>
       </section>
     </div>
