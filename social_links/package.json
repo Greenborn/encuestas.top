@@ -1,6 +1,6 @@
 {
   "name": "social-links-backend",
-  "version": "1.2.25",
+  "version": "1.2.26",
   "main": "server.js",
   "type": "module",
   "scripts": {
