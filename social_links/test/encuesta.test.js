@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
 import express from 'express';
+import { medidasJpeg } from '../src/services/medidasImagen.js';
 
 const MALO = '<script>alert(1)</script>"\'&';
 let encuestaDevuelta = null;
@@ -103,4 +104,51 @@ test('og:image usa la portada y, sin ella o con un valor raro, el icono', () => 
     const sin = renderEncuestaHtml({ titulo: 'T', portada: valor }, 'u', 'r');
     assert.ok(sin.includes('og:image" content="https://encuesta.top/icon-encuesta.png"'));
   }
+});
+
+// JPEG mínimo: SOI, un segmento APP0 vacío y el marcador SOF2 (progresivo, como los de mozjpeg)
+const jpeg = (ancho, alto) => Buffer.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02,
+  0xff, 0xc2, 0x00, 0x0b, 0x08, alto >> 8, alto & 255, ancho >> 8, ancho & 255, 0x01, 0x01, 0x11, 0x00
+]);
+const tags = (ancho, alto) =>
+  new RegExp(`og:image:width" content="${ancho}" />\\s*<meta property="og:image:height" content="${alto}"`);
+
+test('medidasJpeg lee ancho y alto y rechaza lo que no es JPEG', () => {
+  assert.deepEqual(medidasJpeg(jpeg(473, 630)), { ancho: 473, alto: 630 });
+  for (const datos of [Buffer.alloc(0), Buffer.from('no es una imagen'), jpeg(473, 630).subarray(0, 10)]) {
+    assert.equal(medidasJpeg(datos), null);
+  }
+});
+
+test('og:image:width y height: icono, portada con medidas y sin ellas', () => {
+  const portada = 'ab'.repeat(16);
+  assert.match(renderEncuestaHtml({ titulo: 'T' }, 'u', 'r'), tags(719, 717));
+  assert.match(renderEncuestaHtml({ titulo: 'T', portada }, 'u', 'r', { ancho: 473, alto: 630 }), tags(473, 630));
+  const sin = renderEncuestaHtml({ titulo: 'T', portada }, 'u', 'r');
+  assert.ok(!sin.includes('og:image:width') && !sin.includes('og:image:height'));
+});
+
+test('ruta: medidas reales de la portada, con cache y sin declararlas si falla la descarga', async (t) => {
+  const real = globalThis.fetch;
+  const pedidas = [];
+  let respuesta = () => new Response('', { status: 404 });
+  t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    if (String(url).startsWith(base)) return real(url, opciones);
+    pedidas.push(String(url));
+    return respuesta();
+  });
+  t.mock.method(console, 'error', () => {});
+  const portada = 'cd'.repeat(16);
+  encuestaDevuelta = { id_encuesta: 7, titulo: 'T', portada };
+  const pedir = async () => (await fetch(`${base}/encuesta/7`)).text();
+
+  assert.ok(!(await pedir()).includes('og:image:width'));
+  respuesta = () => { throw new Error('sin red'); };
+  assert.ok(!(await pedir()).includes('og:image:width'));
+  respuesta = () => new Response(jpeg(473, 630));
+  assert.match(await pedir(), tags(473, 630));
+  assert.match(await pedir(), tags(473, 630));
+  assert.equal(pedidas.length, 3, 'solo se recuerdan las lecturas exitosas');
+  assert.ok(pedidas[0].endsWith(`/${portada}-og.jpg`));
 });

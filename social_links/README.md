@@ -16,7 +16,7 @@ Backend para servir encuestas con metatags sociales (OpenGraph, Twitter, SEO, et
 
 ## Endpoints
 
-- `GET /encuesta/:id_encuesta` - Devuelve HTML con metatags sociales para la encuesta. Con `#invitacion=CODIGO` redirige conservando el código, que nunca llega al servidor.
+- `GET /encuesta/:id_encuesta` - Devuelve HTML con metatags sociales para la encuesta. Con `#invitacion=CODIGO` redirige conservando el código, que nunca llega al servidor. Declara `og:image:width` y `og:image:height`; con portada los lee descargando la imagen desde `PORTADAS_BASE_URL` (el servidor debe poder alcanzarla).
 
 ## Configuración
 
