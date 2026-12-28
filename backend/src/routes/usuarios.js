@@ -12,7 +12,7 @@ router.get('/mis-votos',
 
 // El ingreso se completa entre el navegador y el SSO: el frontend avisa aquí al terminar
 router.post('/sesion', authVerificar, (req, res) => {
-  eventosSgi.inicioSesion();
+  eventosSgi.inicioSesion(req);
   res.status(204).end();
 });
 

@@ -314,6 +314,9 @@ class EncuestasController {
         resultado_preliminar: null
       } : encuesta;
 
+      // Consulta exitosa: se informa al SGI en segundo plano, sin retrasar la respuesta
+      eventosSgi.consultaRegistrada(encuesta, req);
+
       res.json({
         success: true,
         data: {

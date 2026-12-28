@@ -183,7 +183,7 @@ class VotosController {
       if (votante.tipo === 'invitado') recordarInvitacion(res, encuesta.id_encuesta, votante.codigo);
 
       // Voto guardado: lo que sigue no debe hacerlo fallar
-      eventosSgi.votoRegistrado(encuesta);
+      eventosSgi.votoRegistrado(encuesta, req);
       await VotosController.actualizarResultadoPreliminar(id);
 
       // Privada: no se publica el gráfico como imagen

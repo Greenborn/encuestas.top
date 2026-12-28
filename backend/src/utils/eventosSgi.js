@@ -2,8 +2,10 @@
 // Puente hacia el paquete npm @greenborn/express-greenborn-sgi-eventos.
 // Aviso de eventos al panel del SGI. Es secundario: va en segundo plano, con tiempo límite,
 // y nunca hace fallar la operación. Sin SGI_EVENTOS_URL y SGI_EVENTOS_API_KEY no envía nada.
+// Consultas, votos e inicios de sesión se deduplican por visitante (ver yaAvisado).
 // No incluir IP, usuario, código de invitación ni opción votada.
 // Alta, cambios y bajas llevan el contenido completo (también de las privadas) para poder moderar.
+const crypto = require('crypto');
 const db = require('../database/connection');
 const sgi = require('@greenborn/express-greenborn-sgi-eventos/src').crear();
 
@@ -11,13 +13,50 @@ function enviar(tipo, mensaje, datos) {
   return sgi.evento(tipo, mensaje, datos);
 }
 
+// Ventana por visitante: mismo tipo, encuesta y visitante se avisa una vez cada SGI_DEDUPE_MINUTOS
+// (30 por defecto; 0 desactiva). Solo en memoria y por proceso; la IP o el usuario quedan como hash.
+const MAX_AVISOS = 10000;
+const SAL = crypto.randomBytes(16);
+const avisados = new Map(); // clave -> momento del aviso, del más antiguo al más nuevo
+
+function yaAvisado(tipo, id_encuesta, visitante) {
+  const minutos = Number(process.env.SGI_DEDUPE_MINUTOS || 30);
+  const ventana = (Number.isFinite(minutos) && minutos >= 0 ? minutos : 30) * 60000;
+  if (!ventana || !visitante) return false;
+  const clave = crypto.createHmac('sha256', SAL).update(`${tipo}|${id_encuesta}|${visitante}`).digest('hex');
+  const ahora = Date.now();
+  const anterior = avisados.get(clave);
+  if (anterior !== undefined && ahora - anterior < ventana) return true;
+  avisados.delete(clave);
+  avisados.set(clave, ahora);
+  if (avisados.size > MAX_AVISOS) avisados.delete(avisados.keys().next().value);
+  return false;
+}
+
+// Se requiere al usarlo: los limitadores leen la configuración al cargarse, después de dotenv
+function ipVisitante(req) {
+  return req?.ip ? require('../middleware/anonLimiters').claveIp(req.ip) : null;
+}
+
 // En los votos el título solo se informa en las encuestas públicas
-function votoRegistrado(encuesta) {
+function votoRegistrado(encuesta, req) {
   const privada = Boolean(encuesta.privada);
   const id = Number(encuesta.id_encuesta);
   const titulo = privada ? undefined : encuesta.titulo;
+  if (yaAvisado('voto_registrado', id, ipVisitante(req))) return Promise.resolve(false);
   const mensaje = `Nuevo voto en la encuesta #${id}${titulo ? `: ${titulo}` : ' (privada)'}`.slice(0, 1000);
   return enviar('voto_registrado', mensaje, { id_encuesta: id, modo: encuesta.modo, privada, titulo });
+}
+
+// Consulta exitosa del detalle. Mismo criterio que el voto: el título solo en las públicas.
+// No incluye quién consulta, IP ni código de invitación.
+function consultaRegistrada(encuesta, req) {
+  const privada = Boolean(encuesta.privada);
+  const id = Number(encuesta.id_encuesta);
+  const titulo = privada ? undefined : encuesta.titulo;
+  if (yaAvisado('encuesta_consultada', id, ipVisitante(req))) return Promise.resolve(false);
+  const mensaje = `Consulta de la encuesta #${id}${titulo ? `: ${titulo}` : ' (privada)'}`.slice(0, 1000);
+  return enviar('encuesta_consultada', mensaje, { id_encuesta: id, modo: encuesta.modo, privada, titulo });
 }
 
 // Contenido completo de la encuesta, sin datos de quién la creó. Nunca lanza.
@@ -78,8 +117,11 @@ module.exports = {
     }
   },
   // Sin datos de la cuenta: solo se informa que hubo un ingreso
-  inicioSesion: () => enviar('inicio_sesion', 'Un usuario inició sesión'),
+  inicioSesion: (req) => yaAvisado('inicio_sesion', '', req?.user?.id ?? ipVisitante(req))
+    ? Promise.resolve(false)
+    : enviar('inicio_sesion', 'Un usuario inició sesión'),
   votoRegistrado,
+  consultaRegistrada,
   leerEncuesta,
   encuestaCreada: (id_encuesta) => leerYAvisar('encuesta_creada', 'Nueva encuesta', id_encuesta),
   // cambio: { accion, antes, despues } sobre una opción
