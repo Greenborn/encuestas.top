@@ -1,4 +1,5 @@
 const db = require('../database/connection');
+const { claveIp } = require('../middleware/anonLimiters');
 const porcentaje = require('../utils/porcentaje');
 const paginacion = require('../utils/paginacion');
 const { body, validationResult } = require('express-validator');
@@ -133,15 +134,23 @@ class VotosController {
             .where('id_encuesta', id)
             .whereIn('id_usuario', votante.revisar)
             .first();
+          // La fila de la encuesta está bloqueada: dos votos simultáneos desde una IP no pasan juntos.
+          // Solo en encuestas sin cuenta: con Google ya vale un voto por cuenta y con invitación uno por código.
+          const ip_clave = req.ip ? claveIp(req.ip) : null;
+          const mismaIp = !previo && ip_clave && bloqueada.un_voto_por_ip && bloqueada.modo === 'anonima'
+            && await trx('voto_encuesta').where({ id_encuesta: id, ip_clave }).first();
           if (previo) {
             resultado = 'ALREADY_VOTED';
+          } else if (mismaIp) {
+            resultado = 'ALREADY_VOTED_IP';
           } else {
             if (votante.tipo !== 'sso') await Usuario.crearAnonimo(votante.id_usuario, trx);
             await trx('voto_encuesta').insert({
               id_opcion,
               id_encuesta: id,
               id_usuario: votante.id_usuario,
-              ip: req.ip || null
+              ip: req.ip || null,
+              ip_clave
             });
             // Índice único (encuesta, usado_por): si la cuenta ya votó, ER_DUP_ENTRY revierte todo
             if (votante.cuenta) await trx('invitacion').where({ codigo: votante.codigo }).update({ usado_por: votante.cuenta });
@@ -170,6 +179,13 @@ class VotosController {
           success: false,
           message: 'Opción no encontrada',
           error: 'OPTION_NOT_FOUND'
+        });
+      }
+      if (resultado === 'ALREADY_VOTED_IP') {
+        return res.status(409).json({
+          success: false,
+          message: 'Ya se votó en esta encuesta desde tu conexión: admite un solo voto por dirección IP',
+          error: 'ALREADY_VOTED_IP'
         });
       }
       if (resultado === 'ALREADY_VOTED') {
@@ -394,7 +410,7 @@ class VotosController {
       res.json({
         success: true,
         data: {
-          votos: votos.map(({ id_usuario, ip, ...resto }) => resto),
+          votos: votos.map(({ id_usuario, ip, ip_clave, ...resto }) => resto),
           pagination: {
             page,
             limit,

@@ -23,7 +23,7 @@ const elementos = [
   {
     nombre: 'app_encuestas_unique_id',
     tipo: 'localStorage',
-    finalidad: 'Identificador de este navegador para el ingreso con Google. Se crea al abrir el sitio, aunque no ingreses, y se envía en los pedidos a la API.',
+    finalidad: 'Identificador de este navegador para el ingreso con Google. Se crea al abrir el sitio, aunque no ingreses, y se envía en los pedidos a la API. Queda anotado en el registro legal cuando publicás, cambiás, borrás, denunciás o moderás algo.',
     duracion: 'Sin vencimiento. Se borra al cerrar sesión o si la sesión deja de ser válida, y después se genera uno nuevo.'
   },
   {
@@ -31,6 +31,12 @@ const elementos = [
     tipo: 'localStorage',
     finalidad: 'Mantener tu sesión iniciada.',
     duracion: 'Hasta que cierres sesión o la API la rechace. No tiene vencimiento propio en el navegador.'
+  },
+  {
+    nombre: 'app_encuestas_session_origin',
+    tipo: 'localStorage',
+    finalidad: 'Recordar que la sesión se inició con el servicio de ingreso.',
+    duracion: 'Hasta que cierres sesión o la API rechace la sesión.'
   },
   {
     nombre: 'app_encuestas_user',
@@ -67,6 +73,12 @@ const elementos = [
     tipo: 'localStorage',
     finalidad: 'Recordar que ya cerraste el aviso de cookies.',
     duracion: 'Sin vencimiento: queda hasta que borres los datos del sitio.'
+  },
+  {
+    nombre: 'Archivos de la aplicación',
+    tipo: 'Cache Storage (service worker)',
+    finalidad: 'Guardar una copia de los archivos del sitio para que cargue más rápido y funcione como aplicación.',
+    duracion: 'Se reemplaza al actualizarse el sitio; queda hasta que borres los datos del sitio.'
   }
 ]
 </script>
@@ -105,7 +117,9 @@ const elementos = [
         <p>
           Las tipografías se sirven desde este sitio. Si ingresás con Google, pasás por el servicio de ingreso de
           Greenborn (auth.greenborn.com.ar) y por Google. Si usás los botones para compartir, se abre WhatsApp, X,
-          Facebook o Reddit. Esos sitios pueden guardar sus propias cookies, según sus propias políticas.
+          Facebook o Reddit. Esos sitios pueden guardar sus propias cookies, según sus propias políticas. Si enviás el
+          formulario para reportar un elemento de la página, los datos pasan por nuestra API, que limita
+          la cantidad de envíos por dirección IP, y llegan a un servidor de Greenborn (admin.api.greenborn.com.ar).
         </p>
       </section>
 

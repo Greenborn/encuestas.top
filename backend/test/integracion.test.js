@@ -74,6 +74,7 @@ function navegador(base, { cookies = true } = {}) {
 
 const cuerpoEncuesta = (extra = {}) => ({
   titulo: 'Encuesta de prueba', descripcion: 'desc', fecha_finalizacion: manana(), modo: 'anonima',
+  un_voto_por_ip: false, // estas pruebas votan varias veces desde 127.0.0.1; el límite se prueba en comentarios.test.js
   opciones: [{ texto_opcion: 'Si', color: '#112233' }, { texto_opcion: 'No', color: '#445566' }], ...extra
 });
 const conSesion = (id) => ({ Authorization: `Bearer ok:${id}` });

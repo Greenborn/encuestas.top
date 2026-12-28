@@ -86,3 +86,14 @@ test('dedupe de inicio de sesión por usuario', async (t) => {
   await eventosSgi.inicioSesion({ user: { id: 'u2' }, ip: '10.0.0.3' });
   assert.equal(envios.length, 2);
 });
+
+test('comentario nuevo: avisa con el texto y la IP, sin nombre ni correo', async (t) => {
+  const envios = capturarEnvios(t);
+  await eventosSgi.comentarioPublicado({ id_encuesta: 7, id_comentario: 3, id_padre: null, texto: 'Hola', privada: 0, ip: '203.0.113.5' });
+  await eventosSgi.comentarioPublicado({ id_encuesta: 7, id_comentario: 4, id_padre: 3, texto: 'Chau', privada: 1 });
+  assert.equal(envios.length, 2);
+  assert.equal(envios[0].cuerpo.tipo, 'comentario_publicado');
+  assert.deepEqual(envios[0].cuerpo.datos, { id_encuesta: 7, id_comentario: 3, id_padre: null, texto: 'Hola', privada: false, ip: '203.0.113.5' });
+  assert.match(envios[0].cuerpo.mensaje, /^Nuevo comentario en la encuesta #7: Hola/);
+  assert.match(envios[1].cuerpo.mensaje, /^Nueva respuesta en la encuesta #7 \(privada\): Chau/);
+});

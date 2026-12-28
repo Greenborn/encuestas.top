@@ -22,6 +22,7 @@ const POR_CODIGO = {
   PROPOSAL_NOT_FOUND: 'Esa propuesta ya fue resuelta.',
   INVITATION_REQUIRED: 'Para proponer una opción necesitás un enlace de invitación válido.',
   OWNER_CANNOT_CONTRIBUTE: 'Ya sos quien creó esta encuesta.',
+  ALREADY_VOTED_IP: 'Ya se votó en esta encuesta desde tu conexión: admite un solo voto por dirección IP.',
   ALREADY_VOTED: 'Ya votaste en esta encuesta.',
   POLL_FINISHED: 'Esta encuesta ya finalizó, no admite votos ni cambios.',
   POLL_NOT_FOUND: 'No encontramos esta encuesta.',

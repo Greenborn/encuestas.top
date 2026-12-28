@@ -23,7 +23,7 @@ const props = {
 const encuesta = computed(() => pp.parametros.encuesta)
 const cerrar = () => ocultar_modal(pp.parametros._modal_cod)
 
-const DEFINITIVOS = ['ALREADY_VOTED', 'POLL_FINISHED', 'POLL_NOT_FOUND', 'INVITATION_INVALID', 'ANON_DISABLED', 'ANON_STORAGE_BLOCKED']
+const DEFINITIVOS = ['ALREADY_VOTED', 'ALREADY_VOTED_IP', 'POLL_FINISHED', 'POLL_NOT_FOUND', 'INVITATION_INVALID', 'ANON_DISABLED', 'ANON_STORAGE_BLOCKED']
 const esGoogle = computed(() => esModoGoogle(props.encuesta.modo))
 const pideIngreso = computed(() => esGoogle.value && !isAuthenticated())
 const porInvitacion = computed(() => esModoInvitacion(props.encuesta.modo))

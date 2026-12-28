@@ -28,15 +28,15 @@
     <ul>
       <li><strong>Si ingresás con Google:</strong> el ingreso pasa por el servicio de acceso de Greenborn (auth.greenborn.com.ar), que recibe los datos de tu cuenta. Encuesta.top guarda un identificador de la cuenta y las fechas de alta. Tu nombre y correo quedan guardados si comentás o si hacés alguna de las acciones que anota el registro legal, y el correo o identificador de quienes moderan. Tu navegador puede guardar datos de la cuenta, como la foto de perfil.</li>
       <li><strong>Si usás el sitio sin cuenta:</strong> un identificador aleatorio en una cookie y en el almacenamiento del navegador. El servidor guarda una versión derivada.</li>
-      <li><strong>Votos:</strong> la opción elegida, la encuesta, la fecha, el identificador con el que votaste (cuenta, navegador o invitación) y <strong>tu dirección IP</strong> (ver <a href="#ip">IP y votos</a>).</li>
+      <li><strong>Votos:</strong> la opción elegida, la encuesta, la fecha, el identificador con el que votaste (cuenta, navegador o invitación) y <strong>tu dirección IP</strong>, completa y en una forma normalizada para compararla (ver <a href="#ip">IP y votos</a>).</li>
       <li><strong>Invitaciones:</strong> los códigos de invitación y, si la encuesta exige Google, qué cuenta usó cada uno.</li>
       <li><strong>Contenido:</strong> las encuestas, opciones e imágenes de portada que creás. De las opciones que sumás en encuestas ajenas guardamos qué cuenta las agregó.</li>
       <li><strong>Comentarios:</strong> el texto, la fecha, el nombre de tu cuenta de Google y tu correo.</li>
       <li><strong>Reglamento y moderación:</strong> la versión del reglamento que aceptaste (al hacerlo declarás tener 18 años o más), las suspensiones y sus motivos.</li>
       <li><strong>Denuncias:</strong> el motivo, el detalle y el contacto que escribas, y tu cuenta si habías ingresado.</li>
-      <li><strong>Registro legal:</strong> cuando se crea, cambia o borra una encuesta, opción, imagen o comentario, se acepta el reglamento, se denuncia o se modera, anotamos fecha, contenido, identificador de cuenta, nombre y correo si ingresaste, dirección IP, puerto si está disponible y datos del navegador (ver <a href="/reglamento.html#registro">qué registramos</a>). Los votos no se anotan en este registro.</li>
-      <li><strong>Datos técnicos:</strong> la IP se usa además en la memoria del servidor para limitar abusos, y los informes de errores pueden incluir fragmentos de los datos de la operación que falló.</li>
-      <li><strong>Consultas y reportes</strong> que nos envíes por correo o con el formulario de reporte.</li>
+      <li><strong>Registro legal:</strong> cuando se crea, cambia o borra una encuesta, opción, imagen o comentario, se acepta el reglamento, se denuncia o se modera, anotamos fecha, contenido, identificador de cuenta (o el derivado de tu navegador al crear una encuesta sin cuenta), nombre y correo si ingresaste, dirección IP, puerto si está disponible, datos del navegador y el identificador que el navegador usa para el ingreso (ver <a href="/reglamento.html#registro">qué registramos</a>). Los votos no se anotan en este registro.</li>
+      <li><strong>Datos técnicos:</strong> la IP se usa además en la memoria del servidor para limitar abusos y para no repetir avisos internos. Los informes de errores que van al panel interno de Greenborn pueden incluir datos de la operación que falló, como texto publicado, correo o dirección IP.</li>
+      <li><strong>Consultas y reportes</strong> que nos envíes por correo o con el formulario para reportar un elemento de la página (se abre con Alt y clic derecho). Ese formulario envía a Greenborn tus notas, datos del elemento señalado, la dirección de la página (en una invitación puede incluir su código), datos del navegador y del tamaño de pantalla y, si la agregás, una captura o imagen.</li>
     </ul>
 
     <h2 id="registro-y-muestra">Qué se registra y qué se muestra</h2>
@@ -45,11 +45,12 @@
       <thead><tr><th>Dato</th><th>¿Se registra?</th><th>¿Quién lo ve?</th></tr></thead>
       <tbody>
         <tr><td>Contenido publicado (encuestas, opciones, imágenes, comentarios)</td><td>Sí</td><td>Público, según la configuración de cada encuesta</td></tr>
-        <tr><td>Resultados de las votaciones</td><td>Sí</td><td>Se muestran agregados (cantidades y porcentajes); en encuestas privadas o por invitación, solo a quienes corresponde</td></tr>
+        <tr><td>Resultados de las votaciones</td><td>Sí</td><td>Se muestran agregados (cantidades y porcentajes); en encuestas privadas, solo a quienes votaron y a quien la creó</td></tr>
         <tr><td>Nombre del autor de un comentario</td><td>Sí</td><td>Se muestra junto al comentario a quienes pueden leerlo</td></tr>
         <tr><td>Quién sumó una opción en una encuesta ajena</td><td>Sí</td><td>No se muestra en la encuesta</td></tr>
         <tr><td>IP de cada voto</td><td>Sí, junto al voto</td><td><strong>No se muestra</strong> en el sitio: ni al creador, ni a otros usuarios, ni en el panel de moderación</td></tr>
         <tr><td>IP, puerto y datos del navegador del registro legal</td><td>Sí</td><td><strong>No se muestran</strong> en el sitio ni en el panel de moderación</td></tr>
+        <tr><td>IP de cada comentario</td><td>Sí, en el registro legal</td><td>No se muestra en el sitio. La ve el equipo de Greenborn en su panel interno, para decidir bloqueos por abuso</td></tr>
         <tr><td>Correo electrónico</td><td>Sí: comentarios y registro legal</td><td><strong>Nunca se muestra al público.</strong> Quienes moderan ven el correo de los autores de comentarios</td></tr>
         <tr><td>Datos de una denuncia (detalle y contacto)</td><td>Sí</td><td>Quienes moderan</td></tr>
       </tbody>
@@ -57,7 +58,7 @@
     <p>Quien administra el servidor puede acceder a la base de datos completa, y el registro legal se entrega a terceros solo ante una orden judicial o un requerimiento legal válido.</p>
 
     <h2 id="ip">Dirección IP y votos</h2>
-    <p>Cada voto guarda internamente la dirección IP desde la que se emitió. La usamos para diferenciar votos según el tipo de encuesta y limitar abusos.</p>
+    <p>Cada voto guarda internamente la dirección IP desde la que se emitió. La usamos para limitar abusos y votos repetidos: las encuestas sin cuenta admiten un solo voto por dirección IP (en IPv6, por el grupo de direcciones /64), salvo que quien la creó desactive ese límite. Por eso, si alguien ya votó desde tu misma red, el sitio puede avisarte que ya se votó desde tu conexión. El límite no se aplica a los votos con cuenta de Google ni a las encuestas por invitación.</p>
     <ul>
       <li>No se publica y quien creó la encuesta no la ve.</li>
       <li>No pasa al registro legal.</li>
@@ -77,18 +78,18 @@
 
     <h2 id="compartir">Con quién se comparten</h2>
     <ul>
-      <li><strong>Quienes administran y moderan el sitio</strong>, incluido el panel interno de Greenborn, que recibe avisos de actividad y errores, con el contenido de las encuestas (también las privadas) para moderar.</li>
+      <li><strong>Quienes administran y moderan el sitio</strong>, incluido el panel interno de Greenborn, para moderar y detectar fallas. Recibe: al crear, cambiar, proponer opciones o eliminar, el contenido de la encuesta (también de las privadas) y sus cantidades de votos; el texto de cada comentario y respuesta, con la dirección IP desde la que se envió (para decidir bloqueos por abuso) pero sin el nombre ni el correo; un aviso de cada voto y de las consultas, sin la opción elegida, la IP ni quién fue, y con el título solo si la encuesta es pública; avisos de inicio de sesión sin datos de la cuenta; el número y motivo de cada denuncia; y los informes de errores.</li>
       <li><strong>Google y el servicio de acceso de Greenborn</strong>, cuando ingresás.</li>
       <li><strong>Autoridades judiciales o administrativas</strong>, ante una orden o requerimiento legal válido.</li>
     </ul>
-    <p>No cedemos tus datos a otras personas sin tu consentimiento, salvo en los casos que la ley permite (art. 11). Las privadas y por invitación restringen parte de lo que se muestra, pero la imagen de portada es accesible para quien tenga su enlace, y un comentario visible solo para quienes ingresan igual puede ser copiado por ellos. Los botones para compartir abren WhatsApp, X, Facebook o Reddit, que aplican sus propias políticas. Encuesta.top no recibe datos de tu cuenta de Facebook.</p>
+    <p>No cedemos tus datos a otras personas sin tu consentimiento, salvo en los casos que la ley permite (art. 11). Las encuestas privadas restringen parte de lo que se muestra, pero la imagen de portada es accesible para quien tenga su enlace, y un comentario visible solo para quienes ingresan igual puede ser copiado por ellos. Los botones para compartir abren WhatsApp, X, Facebook o Reddit, que aplican sus propias políticas. Encuesta.top no recibe datos de tu cuenta de Facebook.</p>
 
     <h2 id="transferencia">Transferencia internacional</h2>
     <p>El ingreso con Google implica que Google, una empresa con sede en Estados Unidos, trate datos fuera de Argentina. Estados Unidos no figura entre los países que la AAIP considera con protección adecuada (art. 12 de la Ley 25.326). Lo mismo puede ocurrir si usás los botones para compartir. Si no querés que tus datos salgan del país por esas vías, no ingreses con Google ni uses esos botones.</p>
 
     <h2 id="conservacion">Cuánto los conservamos</h2>
     <ul>
-      <li><strong>Encuestas, votos (con su IP), comentarios e imágenes:</strong> mientras exista la encuesta. Al eliminarla desde el sitio se borran sus opciones, votos, invitaciones, comentarios e imagen.</li>
+      <li><strong>Encuestas, votos (con su IP), comentarios e imágenes:</strong> mientras exista la encuesta. Al eliminarla desde el sitio se borran sus opciones, opciones propuestas, votos, invitaciones, comentarios e imagen de portada. Puede quedar en el servidor un gráfico con los resultados agregados, que no se borra automáticamente.</li>
       <li><strong>Comentarios que borrás:</strong> dejan de mostrarse, pero el texto, tu nombre y tu correo siguen en la base mientras exista la encuesta, salvo que pidas la supresión y no haya motivo legal para conservarlos.</li>
       <li><strong>Contenido retirado por moderación:</strong> se oculta, no se borra, para conservar la prueba.</li>
       <li><strong>Registro legal:</strong> al menos 3 años, y más si hay un reclamo o proceso en curso. No se borra automáticamente al cumplirse ese plazo.</li>

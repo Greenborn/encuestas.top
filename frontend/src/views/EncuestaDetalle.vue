@@ -28,6 +28,7 @@ const KEY_RETURN = 'encuestas_top_return_id'
 
 // Rechazos definitivos del backend: reintentar no sirve
 const ERRORES_DEFINITIVOS = {
+  ALREADY_VOTED_IP: 'Ya se votó en esta encuesta desde tu conexión y admite un solo voto por dirección IP.',
   ALREADY_VOTED: 'Ya habías votado en esta encuesta, así que no hace falta que lo hagas de nuevo.',
   POLL_FINISHED: 'La encuesta ya cerró y no se puede votar.',
   OPTION_NOT_FOUND: 'La opción que habías elegido ya no existe en esta encuesta.',
@@ -69,6 +70,15 @@ const yaVoto = computed(() => !!encuesta.value && !!encuesta.value.ya_voto && (!
 const votoNoDisponible = computed(() => !!encuesta.value && !esGoogle.value && !cerrada.value && !encuesta.value.ya_voto && !encuesta.value.puede_votar)
 
 const borrando = ref(false)
+
+const cambiarVotoPorIp = async (evento) => {
+  try {
+    await encuestasService.configurarVotoPorIp(encuesta.value.id_encuesta, evento.target.checked, { anonimo: !esGoogle.value })
+  } catch (err) {
+    mostrar_alerta(mensajeError(err), { tipo: 'error', texto_plano: true })
+  }
+  await cargarDatos({ silencioso: true })
+}
 
 const borrarEncuesta = async () => {
   if (borrando.value) return
@@ -443,6 +453,11 @@ const cancelarVotoPendiente = () => {
             <p v-else-if="cerrada" class="alert alert-warning mb-3" role="status">
               Esta encuesta ya cerró y no se puede votar.{{ ocultos ? '' : ' Podés ver los resultados finales.' }}
             </p>
+
+            <div v-if="encuesta.es_propietario && encuesta.modo === 'anonima'" class="form-check form-switch mb-3">
+              <input id="voto-ip" type="checkbox" class="form-check-input" :checked="!!encuesta.un_voto_por_ip" @change="cambiarVotoPorIp">
+              <label for="voto-ip" class="form-check-label">Un solo voto por dirección IP</label>
+            </div>
 
             <AportesOpciones :encuesta="encuesta" :invitacion="invitacion" :cerrada="cerrada"
               @cambio="cargarDatos({ silencioso: true })" />

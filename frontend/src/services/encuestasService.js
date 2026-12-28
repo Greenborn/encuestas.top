@@ -40,6 +40,13 @@ export default {
     return response.data
   },
 
+  /** Límite de un voto por IP (solo propietario) */
+  async configurarVotoPorIp(id, activo, { anonimo = false } = {}) {
+    const enviar = () => apiClient.put(`/encuestas/${id}/voto-por-ip`, { activo })
+    const response = anonimo ? await escribirComoAnonimo(enviar) : await enviar()
+    return response.data
+  },
+
   /**
    * Invitaciones de una encuesta (solo propietario)
    */

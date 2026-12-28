@@ -118,6 +118,7 @@ class EncuestasController {
           id_usuario,
           modo,
           privada: req.body.privada === true,
+          un_voto_por_ip: req.body.un_voto_por_ip !== false,
           comentarios: req.body.comentarios || 'no',
           opciones_abiertas: req.body.opciones_abiertas === true,
           requiere_google: modo === 'invitacion' && req.body.requiere_google === true,
@@ -407,6 +408,33 @@ class EncuestasController {
   }
 
   /**
+   * Activar o desactivar el límite de un voto por IP (solo propietario)
+   * PUT /api/encuestas/:id/voto-por-ip  { activo }
+   */
+  static async configurarVotoPorIp(req, res) {
+    try {
+      const noEncontrada = 'Encuesta no encontrada o no tienes permisos para modificarla';
+      const encuesta = await db('encuesta').where({ id_encuesta: req.params.id }).first();
+      if (!encuesta) {
+        return res.status(404).json({ success: false, message: noEncontrada, error: 'POLL_NOT_FOUND_OR_UNAUTHORIZED' });
+      }
+      if (!autorizarEscritura(req, res, encuesta, noEncontrada)) return;
+      const activo = req.body?.activo;
+      if (typeof activo !== 'boolean') {
+        return res.status(400).json({ success: false, message: 'activo debe ser verdadero o falso', error: 'INVALID_VALUE' });
+      }
+      await db.transaction(async (trx) => {
+        await trx('encuesta').where({ id_encuesta: encuesta.id_encuesta }).update({ un_voto_por_ip: activo });
+        await registrar('voto_por_ip_configurado', { req, trx, id_encuesta: encuesta.id_encuesta, activo });
+      });
+      res.json({ success: true, data: { un_voto_por_ip: activo } });
+    } catch (error) {
+      console.error('Error al configurar el voto por IP:', error);
+      res.status(500).json({ success: false, message: 'Error interno del servidor', error: 'INTERNAL_SERVER_ERROR' });
+    }
+  }
+
+  /**
    * Invitaciones con sus códigos (solo propietario)
    * GET /api/encuestas/:id/invitaciones
    */
@@ -578,6 +606,11 @@ class EncuestasController {
         .if((value, { req }) => req.modoEncuesta === 'invitacion')
         .isInt({ min: MIN_INVITACIONES, max: MAX_INVITACIONES })
         .withMessage(`La cantidad de invitaciones debe estar entre ${MIN_INVITACIONES} y ${MAX_INVITACIONES}`),
+
+      body('un_voto_por_ip')
+        .optional()
+        .isBoolean({ strict: true })
+        .withMessage('un_voto_por_ip debe ser verdadero o falso'),
 
       body('privada')
         .optional()

@@ -3,7 +3,8 @@
 // Aviso de eventos al panel del SGI. Es secundario: va en segundo plano, con tiempo límite,
 // y nunca hace fallar la operación. Sin SGI_EVENTOS_URL y SGI_EVENTOS_API_KEY no envía nada.
 // Consultas e inicios de sesión se deduplican por visitante (ver yaAvisado).
-// No incluir IP, usuario, código de invitación ni opción votada.
+// No incluir IP, usuario, código de invitación ni opción votada. Única excepción: el comentario nuevo lleva
+// la IP, para poder decidir bloqueos.
 // Alta, cambios y bajas llevan el contenido completo (también de las privadas) para poder moderar.
 const crypto = require('crypto');
 const db = require('../database/connection');
@@ -120,6 +121,12 @@ module.exports = {
     ? Promise.resolve(false)
     : enviar('inicio_sesion', 'Un usuario inició sesión'),
   votoRegistrado,
+  // Comentario o respuesta nueva. Lleva el texto para moderar y la IP; sin nombre ni correo.
+  comentarioPublicado: ({ id_encuesta, id_comentario, id_padre, texto, privada, ip }) => {
+    const que = id_padre ? 'Nueva respuesta' : 'Nuevo comentario';
+    const datos = { id_encuesta: Number(id_encuesta), id_comentario: Number(id_comentario), id_padre: id_padre ?? null, texto, privada: Boolean(privada), ip: ip || null };
+    return enviar('comentario_publicado', `${que} en la encuesta #${datos.id_encuesta}${datos.privada ? ' (privada)' : ''}: ${texto}`.slice(0, 1000), datos);
+  },
   // Sin datos de quien denuncia: solo avisa que hay algo para revisar
   denunciaRecibida: (numero, categoria) => enviar('denuncia_recibida', `Denuncia #${numero} pendiente (${categoria})`, { numero, categoria }),
   consultaRegistrada,

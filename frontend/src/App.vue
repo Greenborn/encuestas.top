@@ -10,9 +10,9 @@ import UpdateBanner from '@/components/UpdateBanner.vue'
 import { version as appVersion } from '../package.json'
 
 const year = new Date().getFullYear()
-// Base del backend del SGI donde se registran las notas de desarrollo (sin /api).
-// Sin valor, el reporte contextual no se monta.
-const sgiApiUrl = import.meta.env.VITE_SGI_API_URL
+// El reporte contextual pasa por nuestra API, que limita los envíos y reenvía al SGI.
+// El paquete agrega /api a la base que recibe.
+const apiReportes = import.meta.env.VITE_API_BASE_URL?.replace(/\/api\/?$/, '')
 
 // El href #contenido chocaría con el router por hash: se mueve el foco a mano
 const irAlContenido = () => {
@@ -54,8 +54,8 @@ const irAlContenido = () => {
     <UpdateBanner />
     <ModalContainer />
     <ReporteContextual
-      v-if="sgiApiUrl"
-      :api-base-url="sgiApiUrl"
+      v-if="apiReportes"
+      :api-base-url="apiReportes"
       :version="appVersion"
       slug-proyecto="aplicacion_de_encuesta_encuestatop"
     />

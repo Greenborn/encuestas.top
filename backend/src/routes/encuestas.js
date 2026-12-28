@@ -110,6 +110,8 @@ router.delete('/:id/portada',
   PortadaController.eliminar
 );
 
+router.put('/:id/voto-por-ip', authSesionDiferida, cargarAnon, EncuestasController.configurarVotoPorIp);
+
 // Rutas de opciones de encuesta
 router.post('/:id/opciones', 
   authSesionDiferida,

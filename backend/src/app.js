@@ -12,6 +12,7 @@ const anonimoRoutes = require('./routes/anonimo');
 const usuariosRoutes = require('./routes/usuarios');
 const estadisticasRoutes = require('./routes/estadisticas');
 const moderacionRoutes = require('./routes/moderacion');
+const reportesRoutes = require('./routes/reportes');
 
 // Importar middlewares
 const { directorio: directorioPortadas } = require('./utils/portadas');
@@ -42,7 +43,7 @@ const corsOptions = {
   credentials: true,
   optionsSuccessStatus: 200,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Anon-Token', 'X-Invitacion'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Anon-Token', 'X-Invitacion', 'X-Api-Key'],
   exposedHeaders: ['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'RateLimit-Policy']
 };
 
@@ -61,6 +62,9 @@ app.use('/api/portadas', express.static(directorioPortadas(), {
 
 // Rate limiting general
 app.use(generalLimiter);
+
+// Antes del parser general: la captura de un reporte supera su límite de tamaño
+app.use('/api/public/notas-desarrollo', reportesRoutes);
 
 // Middlewares de parsing
 app.use(cookieParser());

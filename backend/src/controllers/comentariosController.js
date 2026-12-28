@@ -167,6 +167,9 @@ const crear = seguro(async (req, res) => {
     await registrar('comentario_publicado', { req, trx, id_encuesta: encuesta.id_encuesta, id_comentario: nuevo, id_padre: posicion.id_padre, texto: cuerpo });
     return nuevo;
   });
+  eventosSgi.comentarioPublicado({
+    id_encuesta: encuesta.id_encuesta, id_comentario: id, id_padre: posicion.id_padre, texto: cuerpo, privada: encuesta.privada, ip: req.ip
+  });
   const fila = await db('comentario').where({ id }).first();
   res.status(201).json({ success: true, data: { id, comentario: publicar(fila, yo, 0, false) } });
 });

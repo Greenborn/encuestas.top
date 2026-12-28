@@ -9,8 +9,8 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
       <p class="priv-lead">
         Esta página explica qué guardamos cuando creás o votás una encuesta sin cuenta de Google o por invitación, y
         las reglas sobre las <router-link :to="{ hash: '#p-imagenes' }">imágenes de portada</router-link> de las
-        encuestas creadas con Google. No reemplaza a la política de privacidad del sitio, que sigue vigente para las
-        encuestas con Google.
+        encuestas creadas con Google. Completa la
+        <a href="/politica-privacidad.html">política de privacidad</a> del sitio, que vale para todas las encuestas.
       </p>
 
       <section aria-labelledby="p-moderacion">
@@ -26,8 +26,8 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         <h2 id="p-imagenes">Imágenes de portada</h2>
         <p>
           Quien crea una encuesta con su cuenta de Google puede agregarle una imagen de portada. Usamos esa imagen solo
-          con propósitos ilustrativos de la encuesta: se muestra en sus tarjetas y vistas, y como vista previa al
-          compartir su enlace en redes sociales.
+          con propósitos ilustrativos de la encuesta: se muestra en sus tarjetas y vistas, en la imagen de
+          resultados que se puede descargar y como vista previa al compartir su enlace en redes sociales.
         </p>
 
         <h3>Si subís una imagen</h3>
@@ -70,7 +70,7 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
           Podés cambiarla o quitarla desde la encuesta con la cuenta que la creó. Al cambiarla, quitarla o eliminar la
           encuesta desde el sitio, borramos sus archivos del servidor. Pueden seguir existiendo en copias de seguridad,
           en la memoria caché de navegadores (hasta 30 días) y en las copias que hayan guardado redes sociales u otras
-          personas, que no controlamos.
+          personas, que no controlamos. Si la retira la moderación, deja de mostrarse pero se conserva.
         </p>
 
         <h3>Denunciar o pedir la baja de una imagen</h3>
@@ -89,7 +89,9 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         </ul>
         <p>
           Sirven para reconocer tu navegador, contar un voto por navegador y dejarte administrar desde ahí las
-          encuestas que creaste. No se piden nombre ni correo en las encuestas sin cuenta.
+          encuestas que creaste. No se piden nombre ni correo para votar o crear sin cuenta. Si creás una encuesta
+          «sin cuenta» habiendo ingresado con Google, queda asociada a tu cuenta. El resto de lo que se guarda en el
+          navegador está en <router-link to="/cookies">Cookies y almacenamiento</router-link>.
         </p>
       </section>
 
@@ -106,7 +108,9 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         <h2 id="p-ip">Qué pasa con la dirección IP</h2>
         <p>
           <strong>Se registra, pero no se muestra.</strong> Cada voto se guarda junto con la dirección IP desde la que
-          se emitió, para diferenciar votos y limitar abusos. También queda la IP en el
+          se emitió, para limitar abusos y votos repetidos: en las encuestas sin cuenta se admite un solo voto
+          por IP (en IPv6, por el grupo de direcciones /64), salvo que quien la creó desactive ese límite. No se aplica
+          a los votos con cuenta de Google ni por invitación. También queda la IP en el
           <a href="/reglamento.html#registro">registro legal</a> cuando creás, cambiás o borrás una encuesta.
         </p>
         <p>
@@ -149,7 +153,10 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
         <ul>
           <li>Perdés el control de las encuestas sin cuenta que creaste: ya no vas a poder eliminarlas desde ese navegador.</li>
           <li>Los votos ya emitidos quedan en los resultados; dejan de estar asociados a un navegador que puedas usar.</li>
-          <li>Podrías volver a votar en esas encuestas, porque el sitio ya no te reconoce.</li>
+          <li>
+            El sitio deja de reconocer tu navegador, pero tus votos conservan la dirección IP: si la encuesta admite un
+            solo voto por IP, no vas a poder volver a votar desde la misma conexión.
+          </li>
         </ul>
         <p>Si querés que retiremos una encuesta tuya, escribinos a <a :href="`mailto:${CORREO_DENUNCIAS}`">{{ CORREO_DENUNCIAS }}</a>.</p>
       </section>
@@ -157,15 +164,16 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
       <section aria-labelledby="p-resultados">
         <h2 id="p-resultados">Resultados orientativos</h2>
         <p>
-          Alguien puede votar más de una vez borrando sus datos, usando otro navegador, otro dispositivo o una
-          ventana privada. Por eso los resultados de las encuestas sin cuenta son orientativos.
+          Alguien puede votar más de una vez cambiando de conexión o, si la encuesta no limita los votos por IP,
+          borrando sus datos, usando otro navegador, otro dispositivo o una ventana privada. Por eso los resultados de las encuestas sin cuenta son orientativos.
         </p>
       </section>
 
       <section aria-labelledby="p-compromiso">
         <h2 id="p-compromiso">Nuestro compromiso</h2>
         <p>
-          Nos comprometemos a no divulgar datos que puedan usarse para conocer la identidad de las personas que votaron.
+          Nos comprometemos a no divulgar datos que puedan usarse para conocer la identidad de las personas que votaron,
+          salvo ante una orden judicial o un requerimiento legal válido.
         </p>
         <p>
           Aun así, conviene tener en cuenta que lograr un sistema de votación totalmente anónimo basado en internet es
@@ -176,7 +184,8 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
       <section aria-labelledby="p-denuncia">
         <h2 id="p-denuncia">Denunciar contenido</h2>
         <p>
-          Cada encuesta tiene un enlace para denunciarla por correo. También podés escribir a
+          Cada encuesta tiene el botón «Denunciar esta encuesta», que abre un formulario; guardamos la denuncia con la
+          fecha y tu dirección IP. También podés escribir a
           <a :href="`mailto:${CORREO_DENUNCIAS}`">{{ CORREO_DENUNCIAS }}</a> indicando el número de la encuesta.
         </p>
       </section>

@@ -40,6 +40,7 @@ const cantidadInvitaciones = ref(10)
 const requiereGoogle = ref(false)
 const privada = ref(false)
 const comentarios = ref('no')
+const unVotoPorIp = ref(true)
 const opcionesAbiertas = ref(false)
 const anonDeshabilitada = ref(false)
 const sesionVencida = ref(false)
@@ -128,6 +129,7 @@ const guardarBorrador = (modoGuardado = modo.value) => {
       requiereGoogle: requiereGoogle.value,
       privada: privada.value,
       comentarios: comentarios.value,
+      un_voto_por_ip: unVotoPorIp.value,
       opcionesAbiertas: opcionesAbiertas.value,
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
     }))
@@ -161,6 +163,7 @@ const restaurarBorrador = () => {
     if (Number.isInteger(b.cantidad)) cantidadInvitaciones.value = b.cantidad
     requiereGoogle.value = b.requiereGoogle === true
     privada.value = b.privada === true
+    unVotoPorIp.value = b.un_voto_por_ip !== false
     opcionesAbiertas.value = b.opcionesAbiertas === true
     if (['publicos', 'registrados'].includes(b.comentarios)) comentarios.value = b.comentarios
     recuperado.value = true
@@ -256,6 +259,7 @@ const handleSubmit = async () => {
       modo: modoEfectivo.value,
       privada: privada.value,
       comentarios: comentarios.value,
+      un_voto_por_ip: unVotoPorIp.value,
       opciones_abiertas: opcionesAbiertas.value,
       ...(esInvitacion.value ? { cantidad_invitaciones: cantidadInvitaciones.value, requiere_google: requiereGoogle.value } : {}),
       opciones: opciones.value.map(o => ({ texto_opcion: o.texto_opcion, color: o.color }))
@@ -356,6 +360,11 @@ const handleCancelar = () => {
           <input id="privada" v-model="privada" type="checkbox" class="form-check-input" aria-describedby="privada-ayuda">
           <label for="privada" class="form-check-label"><strong>Encuesta privada</strong></label>
           <div id="privada-ayuda" class="form-text">No aparece en el listado público y los resultados solo los ven quienes votaron y vos. Cualquiera que tenga el enlace puede ver la pregunta{{ esInvitacion ? '' : ' y votar' }}. El equipo de Greenborn puede revisarla para <router-link to="/privacidad-encuestas" target="_blank">moderar el uso indebido</router-link>.</div>
+        </div>
+        <div v-if="modoEfectivo === 'anonima'" class="form-check mb-4">
+          <input id="un_voto_por_ip" v-model="unVotoPorIp" type="checkbox" class="form-check-input" aria-describedby="un-voto-ip-ayuda">
+          <label for="un_voto_por_ip" class="form-check-label"><strong>Un solo voto por dirección IP</strong></label>
+          <div id="un-voto-ip-ayuda" class="form-text">Frena votos repetidos. Desactivalo si van a votar varias personas desde la misma red (casa, escuela, oficina o datos móviles).</div>
         </div>
         <div class="mb-4">
           <label for="comentarios" class="form-label"><strong>Comentarios</strong></label>

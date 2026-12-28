@@ -251,3 +251,34 @@ test('respuestas: lo eliminado u oculto deja marcador solo si tiene respuestas a
   // Su autora sigue viendo el oculto, y por eso el marcador de arriba
   assert.equal((await ver(id, {}, 'ines')).comentarios[0].marcador, true);
 });
+
+test('un voto por IP: solo sin cuenta, activo por defecto y desactivable', async () => {
+  const opciones = [{ texto_opcion: 'Si' }, { texto_opcion: 'No' }];
+  const sesion = async () => (await pedir('GET', '/api/anonimo/sesion')).json.data.token;
+  const votar = async (id, opcion, { usuario, anon } = {}) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (usuario) headers.Authorization = `Bearer ok:${usuario}`;
+    if (anon) headers['X-Anon-Token'] = anon;
+    const r = await fetch(`${base}/api/encuestas/${id}/votar?unique_id=u1`, { method: 'POST', headers, body: JSON.stringify({ id_opcion: opcion }) });
+    return { status: r.status, json: await r.json() };
+  };
+  const crearCon = async (cuerpo) => {
+    const id = (await pedir('POST', '/api/encuestas', { usuario: 'ipduenio', cuerpo: { titulo: 'Voto por IP', opciones, ...cuerpo } })).json.data.id_encuesta;
+    return [id, (await pedir('GET', `/api/encuestas/${id}`)).json.data.opciones[0].id_opcion];
+  };
+  const manana = new Date(Date.now() + 86400000).toISOString();
+
+  const [anonima, op] = await crearCon({ modo: 'anonima', fecha_finalizacion: manana });
+  assert.equal((await votar(anonima, op, { anon: await sesion() })).status, 201);
+  const segundo = await sesion();
+  assert.equal((await votar(anonima, op, { anon: segundo })).json.error, 'ALREADY_VOTED_IP');
+  const ruta = `/api/encuestas/${anonima}/voto-por-ip`;
+  assert.equal((await pedir('PUT', ruta, { usuario: 'v2', cuerpo: { activo: false } })).status, 404);
+  assert.equal((await pedir('PUT', ruta, { usuario: 'ipduenio', cuerpo: { activo: false } })).status, 200);
+  assert.equal((await votar(anonima, op, { anon: segundo })).status, 201);
+
+  // Con cuenta de Google no hay límite por IP
+  const [google, opG] = await crearCon({ modo: 'google' });
+  assert.equal((await votar(google, opG, { usuario: 'v1' })).status, 201);
+  assert.equal((await votar(google, opG, { usuario: 'v2' })).status, 201);
+});
