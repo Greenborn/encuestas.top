@@ -13,6 +13,9 @@ const db = require('../database/connection');
 const { votingLimiter, createPollLimiter, portadaLimiter } = require('../middleware/rateLimiter');
 const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimiter } = require('../middleware/anonLimiters');
 
+// IPs bloqueadas por moderación
+router.use(require('../middleware/bloqueoIp'));
+
 // Solo enteros positivos: la base convertiría "1abc" en 1
 for (const nombre of ['id', 'opcionId', 'comentarioId', 'propuestaId']) {
   router.param(nombre, (req, res, next, valor) => {

@@ -282,3 +282,28 @@ test('un voto por IP: solo sin cuenta, activo por defecto y desactivable', async
   assert.equal((await votar(google, opG, { usuario: 'v1' })).status, 201);
   assert.equal((await votar(google, opG, { usuario: 'v2' })).status, 201);
 });
+
+test('IPs bloqueadas: solo moderadores; frena publicar y votar, no leer ni denunciar', async () => {
+  admin('agregar', 'jefa@example.com');
+  const id = (await pedir('POST', '/api/encuestas', {
+    usuario: 'otro', cuerpo: { titulo: 'Bloqueo', comentarios: 'publicos', opciones: [{ texto_opcion: 'Si' }, { texto_opcion: 'No' }] }
+  })).json.data.id_encuesta;
+  // El proxy local informa la IP real en X-Forwarded-For
+  const desde = async (ip, metodo, ruta, usuario, cuerpo) => (await fetch(`${base}${ruta}?unique_id=u1`, {
+    method: metodo, body: cuerpo && JSON.stringify(cuerpo),
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip, ...(usuario && { Authorization: `Bearer ok:${usuario}` }) }
+  })).status;
+  const comentario = { texto: 'Spam', acepta_reglamento: '2026-12-28' };
+  const bloqueo = { ip: '203.0.113.9', motivo: 'Spam' };
+  assert.equal((await pedir('POST', '/api/moderacion/ips', { usuario: 'otro', cuerpo: bloqueo })).status, 403);
+  assert.equal((await pedir('POST', '/api/moderacion/ips', { usuario: 'jefa', cuerpo: { ip: 'x', motivo: 'm' } })).status, 400);
+  assert.equal((await pedir('POST', '/api/moderacion/ips', { usuario: 'jefa', cuerpo: bloqueo })).status, 201);
+  assert.equal(await desde('203.0.113.9', 'POST', `/api/encuestas/${id}/comentarios`, 'eva', comentario), 403);
+  assert.equal(await desde('203.0.113.9', 'POST', `/api/encuestas/${id}/votar`, 'eva', { id_opcion: 1 }), 403);
+  assert.equal(await desde('203.0.113.9', 'GET', `/api/encuestas/${id}`), 200);
+  assert.equal(await desde('203.0.113.9', 'POST', `/api/encuestas/${id}/denuncias`, null, { categoria: 'otro' }), 201);
+  assert.equal(await desde('203.0.113.10', 'POST', `/api/encuestas/${id}/comentarios`, 'eva', comentario), 201);
+  const fila = (await pedir('GET', '/api/moderacion/ips', { usuario: 'jefa' })).json.data.filas[0];
+  assert.equal((await pedir('DELETE', `/api/moderacion/ips/${fila.id}`, { usuario: 'jefa', cuerpo: { motivo: 'Error' } })).status, 200);
+  assert.equal(await desde('203.0.113.9', 'POST', `/api/encuestas/${id}/comentarios`, 'eva', comentario), 201);
+});

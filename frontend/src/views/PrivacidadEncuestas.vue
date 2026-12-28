@@ -114,7 +114,7 @@ import { CORREO_DENUNCIAS } from '@/utils/contacto'
           <a href="/reglamento.html#registro">registro legal</a> cuando creás, cambiás o borrás una encuesta.
         </p>
         <p>
-          La IP no se muestra a otros usuarios, ni a quien creó la encuesta, ni en el panel de moderación. Solo puede
+          La IP no se muestra a otros usuarios, ni a quien creó la encuesta. En el panel de moderación solo figuran las IP bloqueadas por abuso. Solo puede
           consultarla quien administra el servidor, que también puede relacionarla con la opción votada. La IP del voto
           se conserva mientras exista el voto y se borra al eliminar la encuesta.
         </p>

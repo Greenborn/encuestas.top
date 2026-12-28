@@ -4,7 +4,7 @@ import apiClient from '@/config/axios'
 import { CATEGORIAS_DENUNCIA } from '@/services/comentariosService'
 import { mensajeError, codigoError } from '@/utils/errores'
 
-const SECCIONES = { denuncias: 'Denuncias', comentarios: 'Comentarios', encuestas: 'Encuestas retiradas' }
+const SECCIONES = { denuncias: 'Denuncias', comentarios: 'Comentarios', encuestas: 'Encuestas retiradas', ips: 'IPs bloqueadas' }
 
 const seccion = ref('denuncias')
 const estado = ref('pendiente')
@@ -17,6 +17,7 @@ const integridad = ref(null)
 // Motivo único para la próxima acción: queda en el registro y lo ve el autor
 const motivo = ref('')
 const idEncuesta = ref('')
+const ipNueva = ref('')
 let seq = 0
 
 const cargar = async () => {
@@ -36,7 +37,7 @@ const cargar = async () => {
 const ver = (s) => { seccion.value = s; pagina.value = 1; datos.value = { filas: [], pages: 0, total: 0 }; error.value = ''; cargar() }
 const irPagina = (n) => { pagina.value = n; cargar() }
 
-const actuar = async (ruta, cuerpo) => {
+const actuar = async (ruta, cuerpo, metodo = 'put') => {
   error.value = ''
   if (!motivo.value.trim()) {
     error.value = 'Escribí el motivo antes de actuar.'
@@ -44,7 +45,8 @@ const actuar = async (ruta, cuerpo) => {
     return
   }
   try {
-    await apiClient.put(`/moderacion/${ruta}`, { ...cuerpo, motivo: motivo.value })
+    await apiClient.request({ method: metodo, url: `/moderacion/${ruta}`, data: { ...cuerpo, motivo: motivo.value } })
+    ipNueva.value = ''
     motivo.value = ''
     await cargar()
   } catch (err) {
@@ -96,6 +98,14 @@ onMounted(cargar)
         <button type="submit" class="btn btn-outline-danger">Retirar encuesta</button>
       </form>
 
+      <form v-if="seccion === 'ips'" class="mb-3" @submit.prevent="actuar('ips', { ip: ipNueva }, 'post')">
+        <div class="d-flex flex-wrap gap-2">
+          <input v-model="ipNueva" class="form-control w-auto" placeholder="Dirección IP" aria-label="Dirección IP" maxlength="45" required>
+          <button type="submit" class="btn btn-outline-danger">Bloquear IP</button>
+        </div>
+        <p class="form-text">No podrá publicar ni votar (sí leer, borrar lo propio y denunciar). Una IP puede ser compartida por muchas personas. En IPv6 se bloquea todo el grupo /64.</p>
+      </form>
+
       <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
       <p v-if="cargando">Cargando…</p>
       <p v-else-if="!datos.filas.length" class="text-body-secondary">No hay nada para mostrar.</p>
@@ -142,6 +152,12 @@ onMounted(cargar)
               {{ f.autor_suspendido ? 'Rehabilitar autor' : 'Suspender autor' }}
             </button>
           </div>
+        </template>
+
+        <template v-else-if="seccion === 'ips'">
+          <p class="mb-1"><strong>{{ f.ip }}</strong> · {{ fecha(f.fecha) }}</p>
+          <p class="mb-1">Motivo: {{ f.motivo }}</p>
+          <button type="button" class="btn btn-outline-primary btn-sm" @click="actuar(`ips/${f.id}`, {}, 'delete')">Desbloquear</button>
         </template>
 
         <template v-else>

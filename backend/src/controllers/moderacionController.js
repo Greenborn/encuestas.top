@@ -1,4 +1,6 @@
+const net = require('net');
 const db = require('../database/connection');
+const { claveIp } = require('../middleware/anonLimiters');
 const paginacion = require('../utils/paginacion');
 const { registrar, verificarCadena } = require('../legal/registro');
 const { ocultarPortada, restaurarPortada } = require('../utils/portadas');
@@ -114,8 +116,41 @@ const resolverDenuncia = seguro(async (req, res) => {
   res.json({ success: true });
 });
 
+const ips = seguro(async (req, res) => {
+  await responderPagina(req, res, db('ip_bloqueada').select('*').orderBy('id', 'desc'));
+});
+
+// POST /api/moderacion/ips { ip, motivo }
+const bloquearIp = seguro(async (req, res) => {
+  const motivo = motivoDe(req);
+  if (!motivo) return sinMotivo(res);
+  const ip = typeof req.body.ip === 'string' ? req.body.ip.trim() : '';
+  if (!net.isIP(ip)) return error(res, 400, 'INVALID_IP', 'Esa no es una dirección IP válida');
+  const clave = claveIp(ip);
+  // Bloquear la propia máquina dejaría a todos afuera si el proxy no reenvía la IP real
+  if (clave === '127.0.0.1' || clave === 'v6/64:0:0:0:0') return error(res, 400, 'INVALID_IP', 'No se puede bloquear la IP del propio servidor');
+  await db.transaction(async (trx) => {
+    await trx('ip_bloqueada').insert({ clave, ip, motivo }).onConflict('clave').merge({ ip, motivo });
+    await registrar('ip_bloqueada', { req, trx, ip_afectada: ip, motivo });
+  });
+  res.status(201).json({ success: true });
+});
+
+// DELETE /api/moderacion/ips/:id { motivo }
+const desbloquearIp = seguro(async (req, res) => {
+  const motivo = motivoDe(req);
+  if (!motivo) return sinMotivo(res);
+  const fila = await db('ip_bloqueada').where({ id: req.params.id }).first();
+  if (!fila) return error(res, 404, 'NOT_FOUND', 'Esa IP no está bloqueada');
+  await db.transaction(async (trx) => {
+    await trx('ip_bloqueada').where({ id: fila.id }).del();
+    await registrar('ip_desbloqueada', { req, trx, ip_afectada: fila.ip, motivo });
+  });
+  res.json({ success: true });
+});
+
 const integridad = seguro(async (req, res) => {
   res.json({ success: true, data: await verificarCadena() });
 });
 
-module.exports = { denuncias, comentarios, retiradas, moderarComentario, moderarEncuesta, moderarAutor, resolverDenuncia, integridad };
+module.exports = { denuncias, comentarios, retiradas, moderarComentario, moderarEncuesta, moderarAutor, resolverDenuncia, integridad, ips, bloquearIp, desbloquearIp };

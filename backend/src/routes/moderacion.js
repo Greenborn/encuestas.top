@@ -22,6 +22,9 @@ router.put('/comentarios/:id', M.moderarComentario);
 router.put('/comentarios/:id/autor', M.moderarAutor);
 router.get('/encuestas', M.retiradas);
 router.put('/encuestas/:id', M.moderarEncuesta);
+router.get('/ips', M.ips);
+router.post('/ips', M.bloquearIp);
+router.delete('/ips/:id', M.desbloquearIp);
 router.get('/integridad', M.integridad);
 
 module.exports = router;
