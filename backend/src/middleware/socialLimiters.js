@@ -18,4 +18,7 @@ const denunciaLimiter = limitador(parseInt(process.env.DENUNCIAS_LIMIT, 10) || 1
 const aporteLimiter = limitador(parseInt(process.env.APORTES_LIMIT, 10) || 10,
   (req) => `aporte-${req.user.id}`, 'Sumaste demasiadas opciones. Probá de nuevo más tarde.');
 
-module.exports = { comentarioLimiter, denunciaLimiter, aporteLimiter };
+const apodoLimiter = limitador(parseInt(process.env.APODO_LIMIT, 10) || 10,
+  (req) => `apodo-${req.user.id}`, 'Cambiaste el apodo demasiadas veces. Probá de nuevo más tarde.');
+
+module.exports = { comentarioLimiter, denunciaLimiter, aporteLimiter, apodoLimiter };

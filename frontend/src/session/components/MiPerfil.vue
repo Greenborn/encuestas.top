@@ -24,19 +24,41 @@
           <router-link v-else to="/registro-requerido" class="btn btn-primary">Ingresar</router-link>
         </div>
       </section>
+      <section v-if="activa && cargado" class="card perfil-card mt-3" aria-labelledby="perfil-apodo">
+        <h2 id="perfil-apodo">Tu apodo</h2>
+        <DefinirApodo :actual="apodo" @guardado="apodo = $event" />
+      </section>
+      <p v-if="error" class="alert alert-danger mt-3" role="alert">{{ error }}</p>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { UserCheck, UserX } from 'lucide-vue-next'
 import { isAuthenticated, logout } from '../../session/sso'
+import DefinirApodo from '../../components/DefinirApodo.vue'
+import perfilService from '../../services/perfilService'
+import { mensajeError } from '../../utils/errores'
 
 const router = useRouter()
 const activa = ref(isAuthenticated())
 const saliendo = ref(false)
+const apodo = ref('')
+const cargado = ref(false)
+const error = ref('')
+
+onMounted(async () => {
+  if (!activa.value) return
+  try {
+    apodo.value = (await perfilService.obtener()).apodo || ''
+    cargado.value = true
+  } catch (err) {
+    error.value = mensajeError(err, 'No pudimos cargar tu apodo.')
+    activa.value = isAuthenticated()
+  }
+})
 
 async function cerrarSesion() {
   saliendo.value = true

@@ -18,6 +18,10 @@ const sso = E.crearSsoFalso();
 let server, db, base, envHijo;
 
 async function pedir(metodo, ruta, { usuario, cuerpo } = {}) {
+  // Para publicar hace falta un apodo; las cuentas "sinapodo..." simulan no haberlo elegido
+  if (usuario && !usuario.startsWith('sinapodo') && metodo === 'POST' && ruta.endsWith('/comentarios')) {
+    await db('usuario').insert({ id_usuario: usuario, apodo: `Apodo ${usuario}` }).onConflict('id_usuario').merge(['apodo']);
+  }
   const headers = { 'Content-Type': 'application/json' };
   if (usuario) headers.Authorization = `Bearer ok:${usuario}`;
   const r = await fetch(`${base}${ruta}?unique_id=u1`, { method: metodo, headers, body: cuerpo && JSON.stringify(cuerpo) });
@@ -62,19 +66,47 @@ test('comentar exige cuenta, reglamento, nombre y que la encuesta lo permita', a
   assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { cuerpo })).status, 401);
   assert.equal((await pedir('POST', `/api/encuestas/${sinComentarios}/comentarios`, { usuario: 'ana', cuerpo })).json.error, 'COMMENTS_DISABLED');
   assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { usuario: 'ana', cuerpo: { texto: 'Hola' } })).json.error, 'RULES_NOT_ACCEPTED');
-  assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { usuario: 'sinnombre1', cuerpo })).json.error, 'AUTHOR_NAME_REQUIRED');
+  assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { usuario: 'sinapodo1', cuerpo })).json.error, 'NICKNAME_REQUIRED');
   assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { usuario: 'ana', cuerpo })).status, 201);
   // Ya aceptado: no se vuelve a pedir
   assert.equal((await pedir('POST', `/api/encuestas/${id}/comentarios`, { usuario: 'ana', cuerpo: { texto: 'Otra vez' } })).status, 201);
 
   // El front usa esta marca para pedir los datos antes de mostrar el formulario
-  const ve = async (usuario) => (await pedir('GET', `/api/encuestas/${id}/comentarios`, { usuario })).json.data.falta_nombre;
-  assert.deepEqual([await ve('sinnombre1'), await ve('ana'), await ve()], [true, false, false]);
+  const ve = async (usuario) => (await pedir('GET', `/api/encuestas/${id}/comentarios`, { usuario })).json.data.falta_apodo;
+  assert.deepEqual([await ve('sinapodo1'), await ve('ana'), await ve()], [true, false, false]);
 
   const publico = (await pedir('GET', `/api/encuestas/${id}/comentarios`)).json.data;
   assert.equal(publico.total, 2);
-  assert.equal(publico.comentarios[0].autor, 'Persona ana');
+  assert.equal(publico.comentarios[0].autor, 'Apodo ana');
+  assert.ok(!JSON.stringify(publico).includes('Persona ana'), 'el nombre de la cuenta no se publica');
   assert.ok(!JSON.stringify(publico).includes('example.com'), 'el correo no se publica');
+});
+
+test('apodo: validación, unicidad, cambio y lo publicado sin apodo', async () => {
+  const definir = (usuario, apodo) => pedir('PUT', '/api/usuarios/apodo', { usuario, cuerpo: { apodo } });
+  assert.equal((await definir(undefined, 'Nadie')).status, 401);
+  for (const malo of ['', 'ab', 'x'.repeat(31), 'a@b.com', '123', '-ana', 'Modera dor', 'аdmin ruso', 5]) {
+    assert.equal((await definir('nick1', malo)).json.error, 'INVALID_NICKNAME', String(malo));
+  }
+  assert.equal((await definir('nick1', '  Ñandú    Veloz ')).json.data.apodo, 'Ñandú Veloz');
+  assert.equal((await definir('nick2', 'ñandu veloz')).json.error, 'NICKNAME_TAKEN');
+  assert.equal((await pedir('GET', '/api/usuarios/perfil', { usuario: 'nick1' })).json.data.apodo, 'Ñandú Veloz');
+
+  // Comentario anterior a los apodos: autor_nombre guarda el nombre real y no se muestra
+  const id = (await pedir('POST', '/api/encuestas', {
+    usuario: 'apododuenio', cuerpo: { titulo: 'Apodos', comentarios: 'publicos', opciones: [{ texto_opcion: 'Si' }, { texto_opcion: 'No' }] }
+  })).json.data.id_encuesta;
+  await db('comentario').insert({ id_encuesta: id, id_usuario: 'viejo', autor_nombre: 'Nombre Real', texto: 'Antiguo' });
+  const autor = async () => (await pedir('GET', `/api/encuestas/${id}/comentarios`)).json.data.comentarios[0].autor;
+  assert.equal(await autor(), 'Usuario sin apodo');
+  assert.equal((await definir('viejo', 'El Viejo')).status, 200);
+  assert.equal(await autor(), 'El Viejo');
+  assert.equal((await definir('viejo', 'Otro Apodo')).status, 200);
+  assert.equal(await autor(), 'Otro Apodo');
+  assert.equal((await db('comentario').where({ id_encuesta: id }).first()).autor_nombre, 'Nombre Real');
+
+  await db('sancion').insert({ id_usuario: 'viejo', motivo: 'spam' });
+  assert.equal((await definir('viejo', 'Nuevo mas')).json.error, 'NICKNAME_SUSPENDED');
 });
 
 test('en modo "registrados" sin sesión no se entrega el texto', async () => {
@@ -298,6 +330,8 @@ test('IPs bloqueadas: solo moderadores; frena publicar y votar, no leer ni denun
     headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip, ...(usuario && { Authorization: `Bearer ok:${usuario}` }) }
   })).status;
   const comentario = { texto: 'Spam', acepta_reglamento: '2026-12-28' };
+  // Estos pedidos van por fetch directo: el apodo se carga a mano
+  await db('usuario').insert({ id_usuario: 'eva', apodo: 'Apodo eva' }).onConflict('id_usuario').merge(['apodo']);
   const bloqueo = { ip: '203.0.113.9', motivo: 'Spam' };
   assert.equal((await pedir('POST', '/api/moderacion/ips', { usuario: 'otro', cuerpo: bloqueo })).status, 403);
   assert.equal((await pedir('POST', '/api/moderacion/ips', { usuario: 'jefa', cuerpo: { ip: 'x', motivo: 'm' } })).status, 400);

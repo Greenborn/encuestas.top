@@ -10,6 +10,7 @@ const { VERSION_REGLAMENTO } = require('../legal/reglamento');
 const eventosSgi = require('../utils/eventosSgi');
 
 const { nuevoColor } = require('../utils/colores');
+const { apodoDe } = require('../utils/apodo');
 
 const error = (res, status, codigo, message) => res.status(status).json({ success: false, message, error: codigo });
 const seguro = (fn) => (req, res, next) => fn(req, res).catch(next);
@@ -52,7 +53,7 @@ async function resumen(req, encuesta, esPropietario) {
     return { aporte: null };
   }
   const { acepto_reglamento, suspendido } = await estadoAutor(req);
-  return { aporte: { acepto_reglamento, suspendido, falta_nombre: !normalizar(req.user?.name) && !!req.user, version_reglamento: VERSION_REGLAMENTO } };
+  return { aporte: { acepto_reglamento, suspendido, falta_apodo: !!req.user && !(await apodoDe(req.user.id)), version_reglamento: VERSION_REGLAMENTO } };
 }
 
 // POST /api/encuestas/:id/aportes { texto_opcion, acepta_reglamento } (cuenta de Google, no el creador)
@@ -69,8 +70,8 @@ const crear = seguro(async (req, res) => {
   const texto = normalizar(req.body?.texto_opcion);
   if (!textoValido(texto)) return error(res, ...textoInvalido);
   // Mismas condiciones de autoría que para comentar
-  const nombre = normalizar(req.user.name);
-  if (!nombre) return error(res, 403, 'AUTHOR_NAME_REQUIRED', 'Para publicar necesitamos que compartas el nombre de tu cuenta de Google');
+  const apodo = await apodoDe(req.user.id);
+  if (!apodo) return error(res, 403, 'NICKNAME_REQUIRED', 'Para publicar tenés que elegir un apodo');
   const estado = await estadoAutor(req);
   if (estado.suspendido) return error(res, 403, 'CONTRIBUTIONS_SUSPENDED', 'Tu cuenta no puede publicar por incumplir el reglamento');
   if (!estado.acepto_reglamento && req.body.acepta_reglamento !== VERSION_REGLAMENTO) {
@@ -94,7 +95,7 @@ const crear = seguro(async (req, res) => {
       await registrar('reglamento_aceptado', { req, trx, version: VERSION_REGLAMENTO, declara_mayor_de_18: true });
     }
     const [id_propuesta] = await trx('opcion_propuesta').insert({ id_encuesta: actual.id_encuesta, id_usuario: yo, texto_opcion: texto });
-    await registrar('opcion_propuesta', { req, trx, id_encuesta: actual.id_encuesta, id_propuesta, despues: texto });
+    await registrar('opcion_propuesta', { req, trx, id_encuesta: actual.id_encuesta, id_propuesta, despues: texto, apodo });
     return null;
   });
   if (rechazo) return error(res, ...rechazo);

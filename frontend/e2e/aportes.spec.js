@@ -66,3 +66,20 @@ test.describe('Opciones aportadas', () => {
     await expect(page.getByText('2 opciones propuestas por revisar')).toBeVisible()
   })
 })
+
+test('quien no tiene apodo lo elige antes de proponer', async ({ page }) => {
+  await mockApi(page, { enc: encuesta({ opciones_abiertas: true, aporte: { acepto_reglamento: true, suspendido: false, falta_apodo: true } }) })
+  await conSesion(page)
+  let enviado
+  await page.route(/\/api\/usuarios\/apodo/, (route) => {
+    const cabeceras = { 'access-control-allow-origin': 'http://localhost:5177', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'PUT,OPTIONS' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cabeceras })
+    enviado = route.request().postDataJSON()
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: cabeceras, body: JSON.stringify({ data: { apodo: enviado.apodo } }) })
+  })
+  await page.goto('/#/encuestas/1')
+  await expect(page.getByRole('button', { name: 'Proponer' })).toHaveCount(0)
+  await page.getByLabel('Elegí un apodo').fill('El Zorro')
+  await page.getByRole('button', { name: 'Guardar apodo' }).click()
+  await expect.poll(() => enviado).toEqual({ apodo: 'El Zorro' })
+})

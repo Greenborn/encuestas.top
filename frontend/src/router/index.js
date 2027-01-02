@@ -114,10 +114,11 @@ router.beforeEach((to, from, next) => {
 // se avisa a la UI (NavBar) para que refresque el estado de sesión.
 router.afterEach((to, from) => {
   // Ingreso recién completado: se avisa al backend. Si falla, no afecta al usuario.
-  if (['LoginRedirect', 'LoginRedirectDatos'].includes(from.name) && !to.query.error && isAuthenticated()) {
+  // (to.name !== from.name: el callback primero quita el token de la URL sin cambiar de ruta)
+  if (['LoginRedirect', 'LoginRedirectDatos'].includes(from.name) && to.name !== from.name && !to.query.error && isAuthenticated()) {
     apiClient.post('/usuarios/sesion').catch(() => {});
   }
-  // El SsoCallback del paquete guarda el usuario con email/name: se limpia aquí
+  // Por si quedó guardado un usuario con email/name
   limpiarDatosPersonales();
   window.dispatchEvent(new Event('app_encuestas_login'));
 });

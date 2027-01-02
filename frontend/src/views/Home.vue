@@ -104,7 +104,7 @@ const ejemplo = [
           <div>
             <h2 id="privacy-title" class="privacy-title">Tu privacidad</h2>
             <p>
-              En las encuestas con Google, el email solo se usa para validar tu usuario y evitar votos repetidos <small>(en la medida de lo posible)</small>, y el nombre no se guarda en la base de datos de votación.
+              En las encuestas con Google, el email solo se usa para validar tu usuario y evitar votos repetidos <small>(en la medida de lo posible)</small>, y no te pedimos tu nombre real: para comentar elegís un apodo.
             </p>
             <p class="privacy-extra">
               En las encuestas sin cuenta no pedimos nombre ni correo: guardamos un identificador en tu navegador para contar un voto por navegador, y sus resultados son orientativos.

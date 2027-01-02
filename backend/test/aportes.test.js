@@ -20,6 +20,10 @@ let server, db, base;
 async function pedir(metodo, ruta, { usuario, cuerpo, headers: extra } = {}) {
   const headers = { 'Content-Type': 'application/json', ...extra };
   if (usuario) headers.Authorization = `Bearer ok:${usuario}`;
+  // Para proponer hace falta un apodo; las cuentas "sinapodo..." simulan no haberlo elegido
+  if (usuario && !usuario.startsWith('sinapodo') && metodo === 'POST' && ruta.endsWith('/aportes')) {
+    await db('usuario').insert({ id_usuario: usuario, apodo: `Apodo ${usuario}` }).onConflict('id_usuario').merge(['apodo']);
+  }
   const r = await fetch(`${base}${ruta}${ruta.includes('?') ? '&' : '?'}unique_id=u1`, { method: metodo, headers, body: cuerpo && JSON.stringify(cuerpo) });
   return { status: r.status, json: await r.json().catch(() => null) };
 }
@@ -78,7 +82,7 @@ test('exige cuenta, nombre, reglamento, no estar suspendido y no ser el creador'
   const id = await crear();
   assert.equal((await aportar(id, undefined, 'Otra')).status, 401);
   assert.equal((await aportar(id, 'duenio', 'Otra')).json.error, 'OWNER_CANNOT_CONTRIBUTE');
-  assert.equal((await aportar(id, 'sinnombre1', 'Otra')).json.error, 'AUTHOR_NAME_REQUIRED');
+  assert.equal((await aportar(id, 'sinapodo1', 'Otra')).json.error, 'NICKNAME_REQUIRED');
   assert.equal((await pedir('POST', `/api/encuestas/${id}/aportes`, { usuario: 'nuevo', cuerpo: { texto_opcion: 'Otra' } })).json.error, 'RULES_NOT_ACCEPTED');
   await db('sancion').insert({ id_usuario: 'malo', motivo: 'spam' });
   assert.equal((await aportar(id, 'malo', 'Otra')).json.error, 'CONTRIBUTIONS_SUSPENDED');

@@ -1,14 +1,14 @@
 // Configuración SSO única de la app, sobre @greenborn/vue-greenborn-sso-front.
 // Las claves de localStorage replican las de la versión previa (prefijo app_encuestas_)
 // para no invalidar sesiones existentes.
-import { createSsoClient } from '@greenborn/vue-greenborn-sso-front'
+import { createSsoClient, resolveStorageKeys } from '@greenborn/vue-greenborn-sso-front'
 
 const SSO_BASE_URL = import.meta.env.VITE_URL_SSO_SERVICE || 'https://auth.greenborn.com.ar'
 
 export const ssoConfig = {
   ssoBaseUrl: SSO_BASE_URL,
   ssoRedirect: '/#/login-redirect', // router con hash history
-  // Segunda app del SSO (privacy 'all_info'): se usa solo cuando la persona acepta compartir sus datos
+  // Segunda app del SSO (privacy 'all_info'): solo para moderadores designados por correo
   ssoRedirectDatos: '/#/login-redirect-datos',
   storagePrefix: 'app_encuestas_',
   keyMap: {
@@ -23,8 +23,7 @@ const baseClient = createSsoClient(ssoConfig)
 
 // Privacidad: el paquete guarda el usuario completo (incluye email y name) en localStorage.
 // La app anterior guardaba solo datos mínimos, así que se eliminan esos campos después de
-// cada escritura que haga el paquete. El SsoCallback (que usa el cliente interno del
-// paquete) también escribe, por eso se llama además desde router/index.js (afterEach).
+// cada escritura que haga el paquete; se llama además desde router/index.js (afterEach).
 export function limpiarDatosPersonales() {
   try {
     const clave = ssoConfig.keyMap.user
@@ -41,16 +40,32 @@ export function limpiarDatosPersonales() {
   }
 }
 
-// Cliente SSO de la app. Se envuelven handleCallback y fetchMe para filtrar el usuario
-// que escriben. verifySession NO se usa (ni al iniciar ni periódicamente): el paquete borra
+// Canjea el token temporal (de un solo uso). Reemplaza al handleCallback del paquete
+// porque el del paquete (1.10.1 ya envía unique_id) guarda el usuario completo, con email y name.
+async function canjearTokenTemporal(token, uniqueId) {
+  if (baseClient.getUniqueId() !== uniqueId) throw new Error('Unique ID no coincide')
+
+  const response = await fetch(`${SSO_BASE_URL.replace(/\/+$/, '')}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, unique_id: uniqueId }),
+  })
+  const datos = response.ok ? (await response.json())?.data : null
+  if (!datos?.bearer_token) throw new Error(`Error al obtener bearer token (${response.status})`)
+
+  const claves = resolveStorageKeys(ssoConfig)
+  const { email, name, ...usuario } = datos.user || {}
+  localStorage.setItem(claves.token, datos.bearer_token)
+  localStorage.setItem(claves.origin, 'sso')
+  localStorage.setItem(claves.user, JSON.stringify(usuario))
+}
+
+// Cliente SSO de la app. Se envuelve fetchMe para filtrar el usuario
+// que escribe. verifySession NO se usa (ni al iniciar ni periódicamente): el paquete borra
 // la sesión ante cualquier fallo, incluido 429 o error de red.
 export const ssoClient = {
   ...baseClient,
-  async handleCallback(...args) {
-    const resultado = await baseClient.handleCallback(...args)
-    limpiarDatosPersonales()
-    return resultado
-  },
+  handleCallback: canjearTokenTemporal,
   async fetchMe(...args) {
     const resultado = await baseClient.fetchMe(...args)
     limpiarDatosPersonales()

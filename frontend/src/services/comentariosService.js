@@ -3,6 +3,7 @@ import { escribirComoAnonimo } from '@/services/anonimoService'
 import { codigoError } from '@/utils/errores'
 
 const base = (id) => `/encuestas/${id}/comentarios`
+const conInvitacion = (invitacion) => (invitacion ? { 'X-Invitacion': invitacion } : {})
 
 export const CATEGORIAS_DENUNCIA = {
   menores: 'Afecta a niñas, niños o adolescentes',
@@ -19,11 +20,11 @@ export const CATEGORIAS_DENUNCIA = {
 
 export default {
   // Sin padre: comentarios raíz. cursor es el id del último recibido.
-  async listar(id, { padre, cursor } = {}) {
-    return (await apiClient.get(base(id), { params: { padre, cursor } })).data.data
+  async listar(id, { padre, cursor, invitacion } = {}) {
+    return (await apiClient.get(base(id), { params: { padre, cursor }, headers: conInvitacion(invitacion) })).data.data
   },
-  async publicar(id, texto, acepta_reglamento, id_padre) {
-    return (await apiClient.post(base(id), { texto, acepta_reglamento, id_padre })).data.data.comentario
+  async publicar(id, texto, acepta_reglamento, id_padre, invitacion) {
+    return (await apiClient.post(base(id), { texto, acepta_reglamento, id_padre }, { headers: conInvitacion(invitacion) })).data.data.comentario
   },
   async eliminar(id, idComentario) {
     return (await apiClient.delete(`${base(id)}/${idComentario}`)).data

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, inject } from 'vue'
 import { mensajeError } from '@/utils/errores'
-import PedirDatos from '@/components/PedirDatos.vue'
+import DefinirApodo from '@/components/DefinirApodo.vue'
 
 defineOptions({ name: 'ComentarioItem' })
 
@@ -60,11 +60,11 @@ const verRespuestas = () => conEspera(() => cargarRespuestas(props.comentario))
         <button v-if="comentario.propio" type="button" class="btn btn-link btn-sm p-0" @click="borrar(comentario)">Eliminar</button>
         <button v-else type="button" class="btn btn-link btn-sm p-0" @click="denunciar(comentario)">Denunciar</button>
       </div>
-      <PedirDatos v-if="respondiendo && datos.falta_nombre" class="my-2" />
+      <DefinirApodo v-if="respondiendo && datos.falta_apodo" class="my-2" />
       <form v-else-if="respondiendo" class="my-2" @submit.prevent="publicar">
         <label class="form-label" :for="`com-resp-${comentario.id}`">Tu respuesta a {{ comentario.autor }}</label>
         <textarea :id="`com-resp-${comentario.id}`" v-model="texto" class="form-control" rows="2" :maxlength="datos.max_caracteres" required></textarea>
-        <p class="form-text">Se publica con el nombre de tu cuenta de Google. Registramos fecha, cuenta y dirección IP.</p>
+        <p class="form-text">Se publica con tu apodo. Registramos fecha, cuenta y dirección IP.</p>
         <div v-if="!datos.acepto_reglamento" class="form-check mb-2">
           <input :id="`com-acepta-${comentario.id}`" v-model="acepta" type="checkbox" class="form-check-input" required>
           <label :for="`com-acepta-${comentario.id}`" class="form-check-label">

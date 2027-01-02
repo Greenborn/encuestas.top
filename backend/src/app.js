@@ -51,14 +51,17 @@ app.use(cors(corsOptions));
 
 // Portadas: bajo /api para que las alcance el mismo proxy. Antes del límite general (un listado pide
 // muchas imágenes). El nombre cambia con cada subida, por eso se cachean como inmutables.
-app.use('/api/portadas', express.static(directorioPortadas(), {
+// Solo se publican las variantes de portada: nada más de PORTADAS_DIR (p. ej. subidas parciales).
+const PORTADA_PUBLICA = /^\/[0-9a-f]{32}-(full|og|card|mini)\.jpg$/;
+const servirPortadas = express.static(directorioPortadas(), {
   index: false,
   dotfiles: 'deny', // .retiradas: imágenes retiradas por moderación
   immutable: true,
   maxAge: '30d',
   // helmet pone same-origin: la web está en otro origen que la API
   setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-}));
+});
+app.use('/api/portadas', (req, res, next) => (PORTADA_PUBLICA.test(req.path) ? servirPortadas(req, res, next) : next()));
 
 // Rate limiting general
 app.use(generalLimiter);
@@ -70,6 +73,8 @@ app.use('/api/public/notas-desarrollo', reportesRoutes);
 app.use(cookieParser());
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+// Después de leer el cuerpo: así el contexto llega a las rutas
+app.use(require('./auth/ssoClienteIp').recordarIp);
 
 // Middleware de logging
 app.use((req, res, next) => {

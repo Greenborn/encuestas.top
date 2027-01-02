@@ -1,13 +1,16 @@
 const { createSsoAuth } = require('@greenborn/express-greenborn-sso-back');
 const db = require('../database/connection');
+const { crearSsoClient } = require('./ssoClienteIp');
 const Usuario = require('../models/Usuario');
 
 // Ver PLAN_PAQUETES_PROPIOS.md, Fase A. Decisión del usuario: opción (b).
 // El paquete SOLO verifica token/sesión contra el SSO. No sincroniza usuarios
 // ni escribe en la BD: la tabla `usuario` (id_usuario = id SSO) la mantiene este proyecto.
+const ssoBaseUrl = process.env.URL_AUTH_SERVICE || process.env.SSO_SERVICE_URL || 'https://auth.greenborn.com.ar';
 const sso = createSsoAuth({
   knex: db,
-  ssoBaseUrl: process.env.URL_AUTH_SERVICE || process.env.SSO_SERVICE_URL || 'https://auth.greenborn.com.ar',
+  ssoBaseUrl,
+  ssoClient: crearSsoClient({ ssoBaseUrl }),
   logger: console,
   // Sin usuarios locales por token: todo se valida contra el SSO (no lee user_tokens).
   findLocalUserByToken: () => null,
@@ -25,12 +28,48 @@ function idDeCuentaValido(id) {
   return texto.length > 0 && texto.length <= 255 && !/^(anon_|inv_)/.test(texto);
 }
 
-function conIdValido(middleware, requerido) {
+// El SSO es compartido: un token de otra app es válido para él, pero no para esta API. Se lee en cada
+// uso (dotenv puede cargarse después). Sin SSO_APP_IDS no se filtra, para no dejar a todos afuera.
+function appsPermitidas() {
+  return new Set(String(process.env.SSO_APP_IDS || '').split(',').map((v) => v.trim()).filter(Boolean));
+}
+
+// Cada app_id se registra una sola vez: sirve para saber qué valores configurar
+const appsRegistradas = new Set();
+
+function esDeAppPermitida(user) {
+  const permitidas = appsPermitidas();
+  const appId = typeof user.app_id === 'string' && user.app_id ? user.app_id : null;
+  const permitida = permitidas.size === 0 || permitidas.has(appId);
+  if ((permitidas.size === 0 || !permitida) && !appsRegistradas.has(appId)) {
+    appsRegistradas.add(appId);
+    console.warn(`[SSO] ${permitida ? 'Sesión aceptada sin filtrar' : 'Sesión rechazada'}: app_id ${JSON.stringify(appId)}`);
+  }
+  return permitida;
+}
+
+// Se llama al arrancar el servidor
+function avisarConfiguracionSso() {
+  if (appsPermitidas().size) return;
+  console.warn('[SSO] ATENCIÓN: SSO_APP_IDS no está definida: se aceptan sesiones de CUALQUIER app del SSO. Ver .env.example');
+}
+
+// Rechaza cuentas con id no utilizable y sesiones de otras apps (o sin app_id)
+function conUsuarioValido(middleware, requerido) {
   return (req, res, next) => middleware(req, res, (err) => {
-    if (err || !req.user || idDeCuentaValido(req.user.id)) return next(err);
+    if (err || !req.user) return next(err);
+    let rechazo = null;
+    if (!idDeCuentaValido(req.user.id)) {
+      rechazo = { success: false, message: 'Token inválido' };
+    } else if (!esDeAppPermitida(req.user)) {
+      // El token es auténtico: no cuenta como intento fallido en el limitador del paquete
+      res.ssoValidSession = true;
+      rechazo = { success: false, message: 'Volvé a ingresar para continuar', error: 'SSO_APP_NOT_ALLOWED', require_reauth: true };
+    }
+    if (!rechazo) return next();
     req.user = undefined;
     if (!requerido) return next();
-    return res.status(401).json({ success: false, message: 'Token inválido' });
+    return res.status(401).json(rechazo);
   });
 }
 
@@ -50,7 +89,7 @@ function conSincronizacionUsuario(middleware, requerido) {
   });
 }
 
-const authSesionEstricta = conSincronizacionUsuario(conIdValido(sso.authMiddleware, true), true);
+const authSesionEstricta = conSincronizacionUsuario(conUsuarioValido(sso.authMiddleware, true), true);
 
 // Códigos que, en rutas de sesión diferida, no impiden seguir como anónimo (falta o falla de sesión).
 // Cualquier otro (429 del SSO o del limitador, 403 de cuenta suspendida, 500) se devuelve tal cual.
@@ -128,11 +167,12 @@ function authSesionDiferida(req, res, next) {
 
 module.exports = {
   sso,
+  avisarConfiguracionSso,
   authSesionDiferida,
   // Encuestas: verifica sesión + asegura fila en `usuario` (equivale a authSessionMiddleware).
   authSesion: authSesionEstricta,
-  authSesionOpcional: conSincronizacionUsuario(conIdValido(sso.authMiddlewareOptional, false), false),
+  authSesionOpcional: conSincronizacionUsuario(conUsuarioValido(sso.authMiddlewareOptional, false), false),
   // Usuarios / estadísticas: solo verifican sesión, sin escribir en `usuario` (equivale a auth.js).
-  authVerificar: conIdValido(sso.authMiddleware, true),
-  authVerificarOpcional: conIdValido(sso.authMiddlewareOptional, false),
+  authVerificar: conUsuarioValido(sso.authMiddleware, true),
+  authVerificarOpcional: conUsuarioValido(sso.authMiddlewareOptional, false),
 };

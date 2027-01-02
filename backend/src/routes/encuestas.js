@@ -10,6 +10,7 @@ const Comentarios = require('../controllers/comentariosController');
 const Aportes = require('../controllers/aportesController');
 const { comentarioLimiter, denunciaLimiter, aporteLimiter } = require('../middleware/socialLimiters');
 const db = require('../database/connection');
+const { buscarPorIdPublico } = require('../auth/idPublico');
 const { votingLimiter, createPollLimiter, portadaLimiter } = require('../middleware/rateLimiter');
 const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimiter } = require('../middleware/anonLimiters');
 
@@ -17,20 +18,23 @@ const { crearAnonimaLimiter, votarAnonimaEncuestaLimiter, votarAnonimaTotalLimit
 router.use(require('../middleware/bloqueoIp'));
 
 // Solo enteros positivos: la base convertiría "1abc" en 1
-for (const nombre of ['id', 'opcionId', 'comentarioId', 'propuestaId']) {
+for (const nombre of ['opcionId', 'comentarioId', 'propuestaId']) {
   router.param(nombre, (req, res, next, valor) => {
     if (/^[1-9]\d{0,9}$/.test(valor)) return next();
     return res.status(404).json({ success: false, message: 'No encontrado', error: 'NOT_FOUND' });
   });
 }
 
+// :id es el número o el código aleatorio; de acá en más los controladores reciben el número.
 // Retirada por moderación: ninguna ruta de la encuesta responde, ni siquiera a quien la creó
 // (así tampoco puede borrarla y destruir la prueba).
-router.param('id', async (req, res, next, id) => {
+router.param('id', async (req, res, next, valor) => {
   try {
-    const fila = await db('encuesta').select('retirada').where({ id_encuesta: id }).first();
-    if (!fila?.retirada) return next();
-    return res.status(410).json({ success: false, message: 'Esta encuesta fue retirada por moderación', error: 'POLL_REMOVED' });
+    const fila = await buscarPorIdPublico(db, valor);
+    if (!fila) return res.status(404).json({ success: false, message: 'Encuesta no encontrada', error: 'POLL_NOT_FOUND' });
+    if (fila.retirada) return res.status(410).json({ success: false, message: 'Esta encuesta fue retirada por moderación', error: 'POLL_REMOVED' });
+    req.params.id = String(fila.id_encuesta);
+    next();
   } catch (error) {
     next(error);
   }

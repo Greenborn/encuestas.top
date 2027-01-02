@@ -5,11 +5,14 @@ import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import comentariosService from '@/services/comentariosService'
 import DenunciaModal from '@/components/DenunciaModal.vue'
 import ComentarioItem from '@/components/ComentarioItem.vue'
-import PedirDatos from '@/components/PedirDatos.vue'
+import DefinirApodo from '@/components/DefinirApodo.vue'
 import { isAuthenticated, getSSOLoginUrl } from '@/session/sso'
 import { mensajeError } from '@/utils/errores'
 
-const props = defineProps({ idEncuesta: { type: [Number, String], required: true } })
+const props = defineProps({
+  idEncuesta: { type: [Number, String], required: true },
+  invitacion: { type: String, default: '' }
+})
 
 const route = useRoute()
 const { mostrar_modal, mostrar_confirm } = useModal()
@@ -25,6 +28,7 @@ const cargandoMas = ref(false)
 const falloMas = ref(false)
 let observador = null
 const enviando = ref(false)
+const conApodo = () => { if (datos.value) datos.value.falta_apodo = false }
 const error = ref('')
 let seq = 0
 
@@ -46,7 +50,7 @@ const cargar = async () => {
   const actual = ++seq
   logueado.value = isAuthenticated()
   try {
-    const res = await comentariosService.listar(props.idEncuesta)
+    const res = await comentariosService.listar(props.idEncuesta, { invitacion: props.invitacion })
     if (actual !== seq) return
     datos.value = res
     raiz.value = { hijos: [], cursor: null, hayMas: false }
@@ -64,7 +68,7 @@ const verMas = async () => {
   falloMas.value = false
   const lista = raiz.value
   try {
-    const res = await comentariosService.listar(props.idEncuesta, { cursor: lista.cursor })
+    const res = await comentariosService.listar(props.idEncuesta, { cursor: lista.cursor, invitacion: props.invitacion })
     if (lista !== raiz.value) return
     sumarTanda(lista, res, masNuevos)
   } catch {
@@ -86,7 +90,7 @@ const observar = async () => {
 watch(centinela, observar)
 
 const cargarRespuestas = async (c) => {
-  const res = await comentariosService.listar(props.idEncuesta, { padre: c.id, cursor: c.cursor })
+  const res = await comentariosService.listar(props.idEncuesta, { padre: c.id, cursor: c.cursor, invitacion: props.invitacion })
   sumarTanda(c, res, masAntiguos)
   c.abierto = true
 }
@@ -94,7 +98,7 @@ const cargarRespuestas = async (c) => {
 // Publica y agrega el comentario en su lugar, sin plegar lo que ya estaba desplegado
 const enviar = async (cuerpo, aceptaReglamento, padre) => {
   const version = aceptaReglamento ? datos.value.version_reglamento : undefined
-  const nuevo = nodo(await comentariosService.publicar(props.idEncuesta, cuerpo, version, padre?.id))
+  const nuevo = nodo(await comentariosService.publicar(props.idEncuesta, cuerpo, version, padre?.id, props.invitacion))
   datos.value.acepto_reglamento = true
   datos.value.total++
   if (!padre) raiz.value.hijos.unshift(nuevo)
@@ -179,12 +183,18 @@ onMounted(() => {
   observador = new IntersectionObserver((entradas) => { if (entradas.some((e) => e.isIntersecting)) verMas() }, { rootMargin: '200px' })
   cargar()
   window.addEventListener('app_encuestas_logout', cargar)
+  window.addEventListener('encuestas_top_apodo', conApodo)
 })
-onBeforeUnmount(() => { seq++; observador?.disconnect(); window.removeEventListener('app_encuestas_logout', cargar) })
+onBeforeUnmount(() => {
+  seq++
+  observador?.disconnect()
+  window.removeEventListener('app_encuestas_logout', cargar)
+  window.removeEventListener('encuestas_top_apodo', conApodo)
+})
 </script>
 
 <template>
-  <section v-if="datos && (activos || datos.puede_configurar)" class="comentarios" aria-labelledby="com-titulo">
+  <section v-if="datos && !datos.requiere_invitacion && (activos || datos.puede_configurar)" class="comentarios" aria-labelledby="com-titulo">
     <h2 id="com-titulo">Comentarios<span v-if="activos"> ({{ datos.total }})</span></h2>
 
     <div v-if="datos.puede_configurar" class="mb-3">
@@ -207,12 +217,12 @@ onBeforeUnmount(() => { seq++; observador?.disconnect(); window.removeEventListe
         Tu cuenta no puede comentar: {{ datos.motivo_suspension }}.
         <a href="/reglamento.html#descargo" target="_blank" rel="noopener">Cómo presentar un descargo</a>.
       </p>
-      <PedirDatos v-else-if="datos.falta_nombre" />
+      <DefinirApodo v-else-if="datos.falta_apodo" class="mb-3" />
       <form v-else class="mb-4" @submit.prevent="publicar">
         <label class="form-label" for="com-texto">Tu comentario</label>
         <textarea id="com-texto" v-model="texto" class="form-control" rows="3" :maxlength="datos.max_caracteres" required></textarea>
         <p class="form-text">
-          Se publica con el nombre de tu cuenta de Google. Registramos fecha, cuenta y dirección IP.
+          Se publica con tu apodo. Registramos fecha, cuenta y dirección IP.
         </p>
         <div v-if="!datos.acepto_reglamento" class="form-check mb-2">
           <input id="com-acepta" v-model="acepta" type="checkbox" class="form-check-input" required>

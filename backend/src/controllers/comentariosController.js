@@ -4,6 +4,15 @@ const { esAdmin } = require('../auth/admin');
 const { registrar } = require('../legal/registro');
 const { VERSION_REGLAMENTO, CATEGORIAS_DENUNCIA, MAX_COMENTARIO } = require('../legal/reglamento');
 const eventosSgi = require('../utils/eventosSgi');
+const { votanteInvitado, cuentaUsoInvitacion } = require('../auth/privacidad');
+const { SIN_APODO, apodoDe } = require('../utils/apodo');
+
+// Por invitación, los comentarios son de quienes tienen un enlace (o ya usaron uno), el creador y moderación
+async function accedeAComentarios(req, encuesta) {
+  if (encuesta.modo !== 'invitacion' || esDuenio(req, encuesta.id_usuario)) return true;
+  if (await votanteInvitado(req, encuesta.id_encuesta) || await cuentaUsoInvitacion(req, encuesta)) return true;
+  return !!req.user && esAdmin(req.user);
+}
 
 const MODOS_COMENTARIO = ['no', 'publicos', 'registrados'];
 const RAICES_POR_TANDA = 10;
@@ -53,13 +62,17 @@ async function armarHilos(idEncuesta, yo) {
   return { hijos, marcadores, total: filas.filter(seVe).length };
 }
 
-// Nunca se publica el correo ni el id de la cuenta
+// El apodo vigente de cada autor. autor_nombre no se publica: en los comentarios anteriores a los
+// apodos guarda el nombre de la cuenta.
+const conApodo = () => db('comentario as c').leftJoin('usuario as u', 'u.id_usuario', 'c.id_usuario').select('c.*', 'u.apodo');
+
+// Nunca se publica el nombre, el correo ni el id de la cuenta
 const publicar = (c, yo, respuestas, marcador) => {
   const posicion = { id: c.id, id_padre: c.id_padre, nivel: c.nivel, respuestas };
   if (marcador) return { ...posicion, marcador: true };
   return {
     ...posicion,
-    autor: c.autor_nombre,
+    autor: c.apodo || SIN_APODO,
     texto: c.texto,
     fecha: c.fecha_creacion,
     propio: c.id_usuario === yo,
@@ -82,9 +95,13 @@ const listar = seguro(async (req, res) => {
     version_reglamento: VERSION_REGLAMENTO,
     max_caracteres: MAX_COMENTARIO,
     max_niveles: maxNiveles(),
-    falta_nombre: !!req.user && !texto(req.user.name)
+    falta_apodo: !!req.user && !(await apodoDe(req.user.id))
   };
   if (encuesta.comentarios === 'no') return res.json({ success: true, data: { ...base, comentarios: [], total: 0, hay_mas: false } });
+
+  if (!(await accedeAComentarios(req, encuesta))) {
+    return res.json({ success: true, data: { ...base, comentarios: [], total: 0, hay_mas: false, requiere_invitacion: true } });
+  }
 
   const entero = (v) => (/^[1-9]\d{0,9}$/.test(v) ? Number(v) : null);
   const padre = entero(req.query.padre);
@@ -99,7 +116,7 @@ const listar = seguro(async (req, res) => {
   if (!padre) ids = [...ids].reverse();
   if (cursor) ids = ids.filter((id) => (padre ? id > cursor : id < cursor));
   const tanda = ids.slice(0, padre ? RESPUESTAS_POR_TANDA : RAICES_POR_TANDA);
-  const filas = tanda.length ? await db('comentario').whereIn('id', tanda).orderBy('id', padre ? 'asc' : 'desc') : [];
+  const filas = tanda.length ? await conApodo().whereIn('c.id', tanda).orderBy('c.id', padre ? 'asc' : 'desc') : [];
   res.json({
     success: true,
     data: {
@@ -131,14 +148,15 @@ const crear = seguro(async (req, res) => {
   const encuesta = await buscarEncuesta(req.params.id);
   if (!encuesta) return sinEncuesta(res);
   if (encuesta.comentarios === 'no') return error(res, 403, 'COMMENTS_DISABLED', 'Esta encuesta no admite comentarios');
+  if (!(await accedeAComentarios(req, encuesta))) return error(res, 403, 'INVITATION_REQUIRED', 'Para comentar necesitás un enlace de invitación válido');
   const cuerpo = texto(req.body?.texto);
   if (!cuerpo || cuerpo.length > MAX_COMENTARIO) {
     return error(res, 400, 'INVALID_COMMENT', `El comentario debe tener entre 1 y ${MAX_COMENTARIO} caracteres`);
   }
-  // Todo comentario lleva autoría: sin nombre de la cuenta no se publica
-  const nombre = texto(req.user.name).slice(0, 255);
-  if (!nombre) return error(res, 403, 'AUTHOR_NAME_REQUIRED', 'Para publicar necesitamos que compartas el nombre de tu cuenta de Google');
+  // Todo comentario lleva autoría: sin apodo no se publica
   const yo = String(req.user.id);
+  const apodo = await apodoDe(yo);
+  if (!apodo) return error(res, 403, 'NICKNAME_REQUIRED', 'Para publicar tenés que elegir un apodo');
   const estado = await estadoAutor(req);
   if (estado.suspendido) return error(res, 403, 'COMMENTS_SUSPENDED', 'Tu cuenta no puede comentar por incumplir el reglamento');
   if (!estado.acepto_reglamento && req.body.acepta_reglamento !== VERSION_REGLAMENTO) {
@@ -162,16 +180,16 @@ const crear = seguro(async (req, res) => {
       await registrar('reglamento_aceptado', { req, trx, version: VERSION_REGLAMENTO, declara_mayor_de_18: true });
     }
     const [nuevo] = await trx('comentario').insert({
-      id_encuesta: encuesta.id_encuesta, id_usuario: yo, autor_nombre: nombre,
+      id_encuesta: encuesta.id_encuesta, id_usuario: yo, autor_nombre: apodo,
       autor_email: req.user.email || null, texto: cuerpo, ...posicion
     });
-    await registrar('comentario_publicado', { req, trx, id_encuesta: encuesta.id_encuesta, id_comentario: nuevo, id_padre: posicion.id_padre, texto: cuerpo });
+    await registrar('comentario_publicado', { req, trx, id_encuesta: encuesta.id_encuesta, id_comentario: nuevo, id_padre: posicion.id_padre, texto: cuerpo, apodo });
     return nuevo;
   });
   eventosSgi.comentarioPublicado({
     id_encuesta: encuesta.id_encuesta, id_comentario: id, id_padre: posicion.id_padre, texto: cuerpo, privada: encuesta.privada, ip: req.ip
   });
-  const fila = await db('comentario').where({ id }).first();
+  const fila = await conApodo().where('c.id', id).first();
   res.status(201).json({ success: true, data: { id, comentario: publicar(fila, yo, 0, false) } });
 });
 

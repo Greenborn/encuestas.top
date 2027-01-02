@@ -1,10 +1,10 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 import aportesService from '@/services/aportesService'
 import EditarOpcionModal from '@/components/EditarOpcionModal.vue'
-import PedirDatos from '@/components/PedirDatos.vue'
+import DefinirApodo from '@/components/DefinirApodo.vue'
 import { isAuthenticated, getSSOLoginUrl } from '@/session/sso'
 import { mensajeError } from '@/utils/errores'
 
@@ -37,6 +37,11 @@ watch(() => props.encuesta.id_encuesta, () => {
   acepta.value = false
   error.value = ''
 })
+
+// El apodo se puede elegir acá o en los comentarios de la misma página
+const conApodo = () => { if (aporte.value?.falta_apodo) emit('cambio') }
+onMounted(() => window.addEventListener('encuestas_top_apodo', conApodo))
+onBeforeUnmount(() => window.removeEventListener('encuestas_top_apodo', conApodo))
 
 const accion = async (fn) => {
   error.value = ''
@@ -122,7 +127,7 @@ const ingresar = () => {
       <p v-else-if="aporte.suspendido" class="alert alert-warning">
         Tu cuenta no puede publicar por incumplir el <a href="/reglamento.html" target="_blank" rel="noopener">reglamento</a>.
       </p>
-      <PedirDatos v-else-if="aporte.falta_nombre" />
+      <DefinirApodo v-else-if="aporte.falta_apodo" class="mb-3" />
       <form v-else class="mb-3" @submit.prevent="sumar">
         <label for="aporte-texto" class="form-label">¿Falta una opción? Proponela</label>
         <div class="input-group">

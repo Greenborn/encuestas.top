@@ -472,7 +472,7 @@ const cancelarVotoPendiente = () => {
               :opciones="encuesta.opciones" :titulo="encuesta.titulo" :portada="encuesta.portada" :recorte="encuesta.portada_recorte" v-model:vista="vistaGrafico" />
             <EmptyState v-else title="Esta encuesta todavía no tiene opciones"
               text="Cuando se carguen las opciones, vas a poder votar y ver los resultados acá." />
-            <Comentarios :id-encuesta="encuesta.id_encuesta" />
+            <Comentarios :id-encuesta="encuesta.id_encuesta" :invitacion="invitacion" />
             <p class="detalle-denuncia">
               <button type="button" class="btn btn-link p-0" @click="denunciar">Denunciar esta encuesta</button>
               <span> · </span>

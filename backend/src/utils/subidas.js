@@ -9,15 +9,35 @@ const MAX_TOTAL = 12 * 1024 * 1024;
 const MAX_FRAGMENTO = 512 * 1024;
 const VENCE_MS = 60 * 60 * 1000;
 
-const directorio = () => path.join(process.env.PORTADAS_DIR || os.tmpdir(), 'encuestas-subidas');
+// Cuánto se revisa en segundo plano: una subida abandonada dura como mucho VENCE_MS + LIMPIEZA_MS
+const LIMPIEZA_MS = 10 * 60 * 1000;
 
-// Borra las subidas abandonadas
+// Fuera de la carpeta publicada: no depende de PORTADAS_DIR
+const directorio = () => path.join(os.tmpdir(), 'encuestas-subidas');
+// Antes, con PORTADAS_DIR definida, quedaban dentro de ella: ahí todavía puede haber parciales
+const directorioViejo = () => process.env.PORTADAS_DIR && path.join(process.env.PORTADAS_DIR, 'encuestas-subidas');
+
+// Borra las subidas abandonadas: VENCE_MS sin recibir fragmentos (cada escritura renueva mtime)
 async function limpiar() {
-  for (const nombre of await fs.readdir(directorio())) {
-    const ruta = path.join(directorio(), nombre);
-    const info = await fs.stat(ruta).catch(() => null);
-    if (info && Date.now() - info.mtimeMs > VENCE_MS) await fs.rm(ruta, { force: true });
+  for (const dir of new Set([directorio(), directorioViejo()].filter(Boolean))) {
+    try {
+      const nombres = await fs.readdir(dir).catch((e) => { if (e.code === 'ENOENT') return []; throw e; });
+      for (const nombre of nombres) {
+        if (!/\.part(\.proc)?$/.test(nombre)) continue;
+        const ruta = path.join(dir, nombre);
+        const info = await fs.stat(ruta).catch(() => null);
+        if (info && Date.now() - info.mtimeMs > VENCE_MS) await fs.rm(ruta, { force: true });
+      }
+    } catch (error) {
+      console.error('No se pudieron limpiar las subidas abandonadas:', error.message);
+    }
   }
+}
+
+// Limpia al arrancar y periódicamente. El temporizador no impide que el proceso termine.
+function programarLimpieza(cadaMs = LIMPIEZA_MS) {
+  limpiar();
+  return setInterval(limpiar, cadaMs).unref();
 }
 
 async function iniciar(id_encuesta, total) {
@@ -64,4 +84,4 @@ async function tomar(ruta) {
   }
 }
 
-module.exports = { MAX_TOTAL, MAX_FRAGMENTO, iniciar, buscar, escribir, tomar };
+module.exports = { MAX_TOTAL, MAX_FRAGMENTO, VENCE_MS, directorio, iniciar, buscar, escribir, tomar, limpiar, programarLimpieza };

@@ -23,8 +23,9 @@ const denuncias = seguro(async (req, res) => {
   await responderPagina(req, res, db('denuncia as d')
     .leftJoin('encuesta as e', 'e.id_encuesta', 'd.id_encuesta')
     .leftJoin('comentario as c', 'c.id', 'd.id_comentario')
-    .select('d.*', 'e.titulo', 'e.descripcion', 'e.retirada', 'c.texto as comentario_texto',
-      'c.autor_nombre', 'c.autor_email', 'c.estado as comentario_estado')
+    .leftJoin('usuario as u', 'u.id_usuario', 'c.id_usuario')
+    .select('d.*', 'e.titulo', 'e.descripcion', 'e.retirada', 'e.codigo', 'c.texto as comentario_texto',
+      'c.autor_nombre', 'c.autor_email', 'c.estado as comentario_estado', 'u.apodo as autor_apodo')
     .where('d.estado', estado)
     // Las más antiguas primero: corren plazos
     .orderBy('d.id', 'asc'));
@@ -33,7 +34,8 @@ const denuncias = seguro(async (req, res) => {
 const comentarios = seguro(async (req, res) => {
   await responderPagina(req, res, db('comentario as c')
     .leftJoin('sancion as s', 's.id_usuario', 'c.id_usuario')
-    .select('c.*', db.raw('s.id_usuario IS NOT NULL as autor_suspendido'))
+    .leftJoin('usuario as u', 'u.id_usuario', 'c.id_usuario')
+    .select('c.*', 'u.apodo as autor_apodo', db.raw('s.id_usuario IS NOT NULL as autor_suspendido'))
     .orderBy('c.id', 'desc'));
 });
 

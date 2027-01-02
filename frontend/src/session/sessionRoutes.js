@@ -1,17 +1,17 @@
 // Rutas de sesión para fácil importación en el router principal
-import { SsoCallback } from '@greenborn/vue-greenborn-sso-front'
+import LoginRedirect from './components/LoginRedirect.vue'
 
 export default [
   {
     path: '/login-redirect',
     name: 'LoginRedirect',
-    component: SsoCallback,
+    component: LoginRedirect,
     meta: { session: true }
   },
   {
     path: '/login-redirect-datos',
     name: 'LoginRedirectDatos',
-    component: SsoCallback,
+    component: LoginRedirect,
     meta: { session: true }
   },
   {

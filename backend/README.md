@@ -114,7 +114,11 @@ GET  /api/encuestas/:id/resultados # Obtener resultados
 ### 👤 Usuario
 ```
 GET /api/usuarios/mis-votos        # Historial de votos del usuario
+GET /api/usuarios/perfil           # { apodo } (null si todavía no eligió)
+PUT /api/usuarios/apodo            # { apodo } elegir o cambiar el apodo
 ```
+
+El apodo es el único nombre que se muestra a otras personas; no se completa con datos de la cuenta y hace falta para comentar y proponer opciones (`403 NICKNAME_REQUIRED`). De 3 a 30 caracteres: letras latinas, números, espacios, puntos y guiones, con al menos una letra; los espacios repetidos se colapsan y hay nombres reservados. Es único sin distinguir mayúsculas ni tildes (`409 NICKNAME_TAKEN`), para que nadie pueda hacerse pasar por otra persona. Una cuenta suspendida no puede cambiarlo. Límite: `APODO_LIMIT` (10) por hora y cuenta. Los comentarios muestran el apodo vigente; quien no tiene figura como «Usuario sin apodo».
 
 ### 📈 Estadísticas
 ```
@@ -182,7 +186,7 @@ backend/
 
 ## 🗄️ Esquema de Base de Datos
 
-Estado tras las migraciones 001 a 010.
+Estado tras las migraciones 001 a 010, más el apodo (020).
 
 ### Tabla: usuario
 - `id_usuario` (VARCHAR(255), PK; las identidades sin cuenta son `anon_` + SHA-256 y las de invitación `inv_` + SHA-256)
@@ -190,6 +194,7 @@ Estado tras las migraciones 001 a 010.
 - `creado_el` (TIMESTAMP)
 - `actualizado_el` (TIMESTAMP)
 - `tipo` (ENUM `sso` | `anonimo`, por defecto `sso`)
+- `apodo` (VARCHAR(30), nulo, único)
 
 ### Tabla: encuesta
 - `id_encuesta` (INT UNSIGNED, PK, AUTO_INCREMENT)

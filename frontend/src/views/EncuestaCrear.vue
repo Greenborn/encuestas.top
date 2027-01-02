@@ -373,7 +373,7 @@ const handleCancelar = () => {
             <option value="publicos">Públicos: cualquiera puede leerlos</option>
             <option value="registrados">Ocultos: solo quienes ingresan</option>
           </select>
-          <div id="comentarios-ayuda" class="form-text">Para comentar hay que ingresar con Google y cada comentario muestra el nombre de su autor. Ver el <a href="/reglamento.html" target="_blank" rel="noopener">reglamento</a>.</div>
+          <div id="comentarios-ayuda" class="form-text">Para comentar hay que ingresar con Google y cada comentario muestra el apodo de su autor. Ver el <a href="/reglamento.html" target="_blank" rel="noopener">reglamento</a>.</div>
         </div>
         <div v-if="!logueado" class="alert alert-info mb-4" role="note">
           <p class="mb-2">No necesitás cuenta. Vas a poder administrarla solo desde este navegador. Los resultados de las encuestas sin cuenta son orientativos y duran hasta {{ MAX_DIAS_ANONIMA }} días.</p>

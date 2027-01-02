@@ -7,6 +7,7 @@ const { idsAnonimos, identidadEscritura, idUsuarioAnonimo, anonHabilitado,
   responderAnonDeshabilitado, exigirAnon } = require('../auth/anonimo');
 const { esDuenio, autorizarEscritura, responderFalloSesion } = require('../auth/propiedad');
 
+const { generarCodigoEncuesta, conIdPublico } = require('../auth/idPublico');
 const { MIN_INVITACIONES, MAX_INVITACIONES, generarCodigo, idVotanteInvitacion } = require('../auth/invitacion');
 const { votanteInvitado, cuentaUsoInvitacion } = require('../auth/privacidad');
 
@@ -21,7 +22,7 @@ const MODOS = ['google', 'anonima', 'invitacion'];
 function sinIdUsuario(obj) {
   if (!obj) return obj;
   const { id_usuario, ...resto } = obj;
-  return resto;
+  return conIdPublico(resto);
 }
 
 // Filas guardadas antes pueden tener el porcentaje como texto. Conserva el tipo (texto u objeto).
@@ -118,6 +119,7 @@ class EncuestasController {
           id_usuario,
           modo,
           privada: req.body.privada === true,
+          codigo: req.body.privada === true || modo === 'invitacion' ? generarCodigoEncuesta() : null,
           un_voto_por_ip: req.body.un_voto_por_ip !== false,
           comentarios: req.body.comentarios || 'no',
           opciones_abiertas: req.body.opciones_abiertas === true,

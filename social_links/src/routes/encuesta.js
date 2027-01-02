@@ -96,7 +96,7 @@ export function renderEncuestaHtml(encuesta, url, redirectUrl, medidasPortada = 
 
 router.get('/:id_encuesta', async (req, res) => {
   const { id_encuesta } = req.params;
-  if (!/^[1-9]\d{0,14}$/.test(id_encuesta)) {
+  if (!/^([1-9]\d{0,14}|[0-9a-f]{32})$/.test(id_encuesta)) {
     return res.status(404).send('Encuesta no encontrada');
   }
   try {
@@ -105,11 +105,11 @@ router.get('/:id_encuesta', async (req, res) => {
       return res.status(404).send('Encuesta no encontrada');
     }
     // Renderizar HTML con metatags y redirección SEO friendly
-    const redirectUrl = `${process.env.REDIRECT_BASE_URL || 'https://encuesta.top'}/#/encuestas/${encuesta.id_encuesta}`;
+    const redirectUrl = `${process.env.REDIRECT_BASE_URL || 'https://encuesta.top'}/#/encuestas/${encuesta.codigo || encuesta.id_encuesta}`;
     const imagen = imagenEncuesta(encuesta.portada);
     const medidas = imagen === IMAGEN_POR_DEFECTO ? null : await medidasImagen(imagen);
     // og:url sin parámetros que pueda agregar quien comparte
-    res.send(renderEncuestaHtml(encuesta, `${BASE_URL}/encuesta/${encuesta.id_encuesta}`, redirectUrl, medidas));
+    res.send(renderEncuestaHtml(encuesta, `${BASE_URL}/encuesta/${encuesta.codigo || encuesta.id_encuesta}`, redirectUrl, medidas));
   } catch (err) {
     res.status(500).send('Error interno del servidor');
   }

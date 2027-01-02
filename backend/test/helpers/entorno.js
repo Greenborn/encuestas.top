@@ -48,10 +48,14 @@ function crearSsoFalso() {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(body));
     };
-    if (!valido) return enviar(401, { success: false, error: 'INVALID_TOKEN', require_reauth: true });
+    // "ok:caducado..." : verify lo rechaza pero extend lo acepta (camino de extensión del paquete)
+    const soloExtend = token.startsWith('ok:caducado') && req.url.startsWith('/auth/verify');
+    if (!valido || soloExtend) return enviar(401, { success: false, error: 'INVALID_TOKEN', require_reauth: true });
     // Como el SSO real: id, correo y nombre. Los ids "sinnombre..." simulan una cuenta sin nombre.
     const id = token.slice(3);
     const user = id.startsWith('sinnombre') ? { id } : { id, name: `Persona ${id}`, email: `${id}@example.com` };
+    // Como el SSO real, informa la app que originó la sesión: "ajeno..." es otra app; "sinapp..." no la informa
+    if (!id.startsWith('sinapp')) user.app_id = /ajeno/.test(id) && !id.startsWith('sinnombre') ? 'otra_app' : 'app_pruebas';
     if (req.url.startsWith('/auth/verify')) {
       return enviar(200, { success: true, data: { valid: true, user } });
     }
@@ -75,6 +79,7 @@ const VARIABLES_BASE = {
   NODE_ENV: 'development', // knexfile solo define development y production
   PORT: '0',
   CORS_ORIGIN: 'http://localhost:5177',
+  SSO_APP_IDS: 'app_pruebas,encuestas_top_datos',
   ANON_SECRET: 'secreto-de-pruebas-0123456789abcdef0123456789abcdef',
   ANON_ENABLED: 'true',
   ANON_RATE_WINDOW_MS: '3600000',

@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import apiClient from '@/config/axios'
 import { CATEGORIAS_DENUNCIA } from '@/services/comentariosService'
 import { mensajeError, codigoError } from '@/utils/errores'
+import { getSSOLoginUrl } from '@/session/sso'
 
 const SECCIONES = { denuncias: 'Denuncias', comentarios: 'Comentarios', encuestas: 'Encuestas retiradas', ips: 'IPs bloqueadas' }
 
@@ -64,13 +65,23 @@ const verificar = async () => {
 
 const fecha = (v) => new Date(v).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
 
+// El ingreso normal no entrega el correo: solo lo necesitan los moderadores designados por correo
+const compartirCorreo = () => {
+  localStorage.setItem('encuestas_top_return_url', '/moderacion')
+  window.location.href = getSSOLoginUrl({ conDatos: true })
+}
+
 onMounted(cargar)
 </script>
 
 <template>
   <div class="container mod">
     <h1>Moderación</h1>
-    <p v-if="prohibido" class="alert alert-warning">Tu cuenta no tiene permiso de moderación.</p>
+    <div v-if="prohibido" class="alert alert-warning">
+      <p>Tu cuenta no tiene permiso de moderación.</p>
+      <p class="mb-2">Si te designaron por correo, ingresá compartiendo los datos de tu cuenta para que podamos reconocerte.</p>
+      <button type="button" class="btn btn-outline-primary btn-sm" @click="compartirCorreo">Compartir mi correo</button>
+    </div>
     <template v-else>
       <p>
         Antes de actuar, seguí los <a href="/reglamento.html#moderacion" target="_blank" rel="noopener">criterios de moderación</a>.
@@ -120,13 +131,13 @@ onMounted(cargar)
           <p v-if="f.descripcion && f.tipo === 'encuesta'" class="mod-cita">{{ f.descripcion }}</p>
           <blockquote v-if="f.tipo === 'comentario'" class="mod-cita">
             {{ f.comentario_texto ?? '(eliminado)' }}
-            <small v-if="f.autor_nombre">— {{ f.autor_nombre }} ({{ f.autor_email }}), {{ f.comentario_estado }}</small>
+            <small v-if="f.autor_nombre">— {{ f.autor_apodo || f.autor_nombre }} ({{ f.autor_email || 'sin correo' }}), {{ f.comentario_estado }}</small>
           </blockquote>
           <p v-if="f.detalle" class="mb-1">Denuncia: {{ f.detalle }}</p>
           <p v-if="f.contacto" class="mb-1">Contacto: {{ f.contacto }}</p>
           <p v-if="f.resolucion" class="mb-1">Resolución: {{ f.resolucion }}</p>
           <div class="d-flex flex-wrap gap-2">
-            <router-link v-if="f.titulo && !f.retirada" :to="`/encuestas/${f.id_encuesta}`" class="btn btn-outline-secondary btn-sm">Ver encuesta</router-link>
+            <router-link v-if="f.titulo && !f.retirada" :to="`/encuestas/${f.codigo || f.id_encuesta}`" class="btn btn-outline-secondary btn-sm">Ver encuesta</router-link>
             <button v-if="f.tipo === 'comentario' && f.comentario_estado === 'visible'" type="button" class="btn btn-danger btn-sm"
               @click="actuar(`comentarios/${f.id_comentario}`, { visible: false })">Ocultar comentario</button>
             <button v-if="f.titulo && !f.retirada" type="button" class="btn btn-outline-danger btn-sm"
@@ -140,7 +151,7 @@ onMounted(cargar)
 
         <template v-else-if="seccion === 'comentarios'">
           <p class="mb-1">
-            <strong>{{ f.autor_nombre }}</strong> ({{ f.autor_email }}) · {{ fecha(f.fecha_creacion) }} · encuesta #{{ f.id_encuesta }} ·
+            <strong>{{ f.autor_apodo || f.autor_nombre }}</strong> ({{ f.autor_email || 'sin correo' }}) · {{ fecha(f.fecha_creacion) }} · encuesta #{{ f.id_encuesta }} ·
             comentario #{{ f.id }}<span v-if="f.id_padre"> (respuesta a #{{ f.id_padre }})</span> ·
             {{ f.estado }}<span v-if="f.autor_suspendido" class="badge text-bg-danger ms-1">Autor suspendido</span>
           </p>
